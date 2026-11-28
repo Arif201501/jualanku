@@ -14,8 +14,8 @@ const APP_SHELL = [
   "/jualanku/icons/icon-512-maskable.png",
   // Aset build Vite — diisi otomatis oleh scripts/inject-sw-assets.mjs
   // (postbuild) dengan nama file nyata di dist/assets/ (hash Vite).
-    "/jualanku/assets/index-CtBZ99fO.css",
-  "/jualanku/assets/index-t_1nM0z7.js",
+    "/jualanku/assets/index-BtiJnFx8.js",
+  "/jualanku/assets/index-BxWfJGz-.css",
 ];
 
 // Install: precache app shell, lalu langsung aktif (skipWaiting).
