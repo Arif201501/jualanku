@@ -1,7 +1,15 @@
 // ── JualanKu — penyimpanan lokal (localStorage, tanpa cloud) ──
-import { defaultState } from './demo.js'
+import { defaultState, demoState } from './demo.js'
+import { batchCost, batchRevenue } from './calc.js'
 
 export const STATE_KEY = 'jualanku.v1'
+
+// State lama (v1.0) memakai bahan "Susu" — data itu demo yang salah, jadi
+// kalau masih tersimpan di perangkat, buang dan mulai kosong.
+function isLegacyState(parsed) {
+  if (!parsed || !Array.isArray(parsed.ingredients)) return false
+  return parsed.ingredients.some((i) => i.id === 'ing-susu' || i.id === 'ing-gula')
+}
 
 export function loadState() {
   try {
@@ -9,7 +17,8 @@ export function loadState() {
     if (raw) {
       const parsed = JSON.parse(raw)
       if (parsed && Array.isArray(parsed.products) && Array.isArray(parsed.ingredients) && Array.isArray(parsed.batches)) {
-        return parsed
+        if (isLegacyState(parsed)) return defaultState()
+        return { ...parsed, demo: parsed.demo === true }
       }
     }
   } catch { /* abaikan, pakai data default */ }
@@ -20,15 +29,17 @@ export function saveState(state) {
   localStorage.setItem(STATE_KEY, JSON.stringify(state))
 }
 
+/** Muat data demo (dipakai tombol "Muat data demo" / "Reset data demo"). */
 export function resetDemo() {
-  const s = defaultState()
+  const s = demoState()
   saveState(s)
   return s
 }
 
+/** Hapus semua batch & kembali ke state awal yang kosong (produk + bahan bawaan tetap ada). */
 export function clearAll() {
   localStorage.removeItem(STATE_KEY)
-  return { products: [], ingredients: [], batches: [] }
+  return defaultState()
 }
 
 export function exportJson(state) {
@@ -44,11 +55,8 @@ export function exportCsv(state) {
   const head = 'tanggal;produk;unit_dibuat;unit_terjual;harga_per_unit_rp;modal_rp;hasil_rp;laba_rp'
   const rows = state.batches.map((b) => {
     const p = state.products.find((x) => x.id === b.productId)
-    const modal = (b.usage || []).reduce((sum, u) => {
-      const ing = state.ingredients.find((x) => x.id === u.ingredientId)
-      return sum + (Number(u.qty) || 0) * (ing ? Number(ing.buyPrice) || 0 : 0)
-    }, 0)
-    const hasil = (Number(b.unitsSold) || 0) * (Number(b.price) || 0)
+    const modal = batchCost(b, state)
+    const hasil = batchRevenue(b)
     return [
       b.date, esc(p ? p.name : b.productId), b.unitsMade, b.unitsSold,
       b.price, modal, hasil, hasil - modal,

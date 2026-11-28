@@ -1,8 +1,8 @@
 import { useMemo, useState } from 'react'
 import { fmtRp, ingredientById, productById, todayStr, uid } from '../lib/calc.js'
-import { Btn, Card, Field, Num, inputCls } from './ui.jsx'
+import { Btn, Card, Field, NextStep, Num, inputCls } from './ui.jsx'
 
-export default function Produce({ state, onSave }) {
+export default function Produce({ state, onSave, go }) {
   const [productId, setProductId] = useState(state.products[0]?.id ?? '')
   const [date, setDate] = useState(todayStr())
   const [unitsMade, setUnitsMade] = useState(state.products[0]?.batchSize ?? 4)
@@ -60,7 +60,17 @@ export default function Produce({ state, onSave }) {
   }
 
   if (state.products.length === 0) {
-    return <Card><p className="text-sm text-ink-soft">Belum ada produk. Tambah produk dulu di Pengaturan.</p></Card>
+    return (
+      <div className="space-y-4">
+        <h1 className="text-xl font-bold">Produksi — batch baru</h1>
+        <NextStep
+          title="Belum ada produk"
+          text="Tambah produk dulu di Pengaturan — isi nama, harga jual, dan bahannya."
+          actionLabel="Buka Pengaturan"
+          onAction={() => go('pengaturan')}
+        />
+      </div>
+    )
   }
 
   return (
@@ -77,13 +87,15 @@ export default function Produce({ state, onSave }) {
             <Field label="Tanggal">
               <input type="date" className={inputCls} value={date} onChange={(e) => setDate(e.target.value)} />
             </Field>
-            <Field label={`Unit jadi (${product?.unit ?? ''})`} hint={`Resep untuk ${product?.batchSize ?? ''} ${product?.unit ?? ''}`}>
+            <Field label={`Cup jadi`} hint={`Resep untuk ${product?.batchSize ?? ''} ${product?.unit ?? ''}`}>
               <Num value={unitsMade} min={1} onChange={(v) => { setUnitsMade(v); setUsage(null) }} />
             </Field>
           </div>
 
-          <div>
-            <p className="text-sm font-medium text-ink">Bahan terpakai (otomatis dari resep — bisa diedit)</p>
+          <details className="rounded-xl bg-surface-warm p-3">
+            <summary className="cursor-pointer text-sm font-medium text-ink">
+              Bahan terpakai ({shownUsage.length} bahan) — lihat / ubah
+            </summary>
             <div className="mt-2 space-y-2">
               {shownUsage.map((u) => {
                 const ing = ingredientById(state, u.ingredientId)
@@ -100,17 +112,18 @@ export default function Produce({ state, onSave }) {
                 )
               })}
             </div>
-          </div>
+            <p className="mt-2 text-xs text-ink-soft">Jumlah bahan ikut resep dan menyesuaikan jumlah cup di atas. Ubah kalau takarannya beda.</p>
+          </details>
 
           <p className="rounded-xl bg-surface-warm p-3 text-sm">
             Modal batch ini: <b>{fmtRp(modal)}</b>
           </p>
 
           {product?.technique && (
-            <div className="rounded-xl bg-leaf-soft p-3 text-sm text-leaf">
-              <p className="font-semibold">Panduan teknik — {product.name}</p>
+            <details className="rounded-xl bg-leaf-soft p-3 text-sm text-leaf">
+              <summary className="cursor-pointer font-semibold">Cara membuat — {product.name} (buka panduan)</summary>
               <p className="mt-1 whitespace-pre-wrap">{product.technique}</p>
-            </div>
+            </details>
           )}
 
           {error && <p className="rounded-xl bg-danger-soft p-3 text-sm text-danger">{error}</p>}

@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { fmtRp, uid } from '../lib/calc.js'
+import { fmtRp, fmtRpExact, uid } from '../lib/calc.js'
 import { Btn, Card, Field, Num, inputCls } from './ui.jsx'
 
 export default function Stock({ state, onSave }) {
@@ -43,7 +43,7 @@ export default function Stock({ state, onSave }) {
     <div className="space-y-4">
       <h1 className="text-xl font-bold">Stok bahan</h1>
       {state.ingredients.length === 0 && (
-        <Card><p className="text-sm text-ink-soft">Belum ada bahan. Tambah di bawah atau di Pengaturan.</p></Card>
+        <Card><p className="text-sm text-ink-soft">Belum ada bahan. Tambah bahan pertama dengan tombol di bawah.</p></Card>
       )}
       {state.ingredients.map((i) => {
         const menipis = Number(i.stock) <= Number(i.minStock)
@@ -53,8 +53,8 @@ export default function Stock({ state, onSave }) {
             <div className="flex items-start justify-between gap-2">
               <div>
                 <p className="font-semibold">{i.name} <span className="font-normal text-ink-soft">({i.unit})</span></p>
-                <p className="text-sm">Stok: <b>{i.stock} {i.unit}</b> · minimum {i.minStock} {i.unit}</p>
-                <p className="text-sm text-ink-soft">Harga beli: {fmtRp(i.buyPrice)} / {i.unit}</p>
+                <p className="text-sm">Stok: <b>{i.stock} {i.unit}</b> · beli lagi kalau sisa {i.minStock} {i.unit}</p>
+                <p className="text-sm text-ink-soft">Harga beli: {fmtRpExact(i.buyPrice)} / {i.unit}</p>
                 {menipis && <p className="mt-1 text-sm font-semibold text-warn">Stok menipis — segera beli!</p>}
               </div>
               <div className="flex shrink-0 gap-2">
@@ -68,8 +68,8 @@ export default function Stock({ state, onSave }) {
                 <div className="grid grid-cols-2 gap-3">
                   <Field label="Satuan"><input className={inputCls} value={form.unit} onChange={(e) => setForm({ ...form, unit: e.target.value })} /></Field>
                   <Field label="Stok saat ini"><Num value={form.stock} min={0} step={0.1} onChange={(v) => setForm({ ...form, stock: v })} /></Field>
-                  <Field label="Stok minimum"><Num value={form.minStock} min={0} step={0.1} onChange={(v) => setForm({ ...form, minStock: v })} /></Field>
-                  <Field label="Harga beli (Rp / satuan)"><Num value={form.buyPrice} min={0} onChange={(v) => setForm({ ...form, buyPrice: v })} /></Field>
+                  <Field label="Batas beli lagi"><Num value={form.minStock} min={0} step={0.1} onChange={(v) => setForm({ ...form, minStock: v })} /></Field>
+                  <Field label="Harga beli (Rp per satuan)"><Num value={form.buyPrice} min={0} onChange={(v) => setForm({ ...form, buyPrice: v })} /></Field>
                 </div>
                 <Btn onClick={saveEdit}>Simpan</Btn>
               </div>
@@ -82,12 +82,12 @@ export default function Stock({ state, onSave }) {
         <Card>
           <p className="font-semibold">Bahan baru</p>
           <div className="mt-3 space-y-3">
-            <Field label="Nama bahan"><input className={inputCls} value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} placeholder="cth: Susu" /></Field>
+            <Field label="Nama bahan"><input className={inputCls} value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} placeholder="cth: Kedelai" /></Field>
             <div className="grid grid-cols-2 gap-3">
               <Field label="Satuan"><input className={inputCls} value={form.unit} onChange={(e) => setForm({ ...form, unit: e.target.value })} /></Field>
               <Field label="Stok awal"><Num value={form.stock} min={0} step={0.1} onChange={(v) => setForm({ ...form, stock: v })} /></Field>
-              <Field label="Stok minimum"><Num value={form.minStock} min={0} step={0.1} onChange={(v) => setForm({ ...form, minStock: v })} /></Field>
-              <Field label="Harga beli (Rp / satuan)"><Num value={form.buyPrice} min={0} onChange={(v) => setForm({ ...form, buyPrice: v })} /></Field>
+              <Field label="Batas beli lagi"><Num value={form.minStock} min={0} step={0.1} onChange={(v) => setForm({ ...form, minStock: v })} /></Field>
+              <Field label="Harga beli (Rp per satuan)"><Num value={form.buyPrice} min={0} onChange={(v) => setForm({ ...form, buyPrice: v })} /></Field>
             </div>
             <div className="flex gap-2">
               <Btn onClick={saveAdd}>Tambah bahan</Btn>

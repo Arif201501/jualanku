@@ -25,6 +25,12 @@ export function fmtRp(n) {
   return `Rp${(Math.round(Number(n) || 0)).toLocaleString('id-ID')}`
 }
 
+/** Rupiah tanpa pembulatan (untuk harga beli per satuan, mis. Rp24,4/gram). */
+export function fmtRpExact(n) {
+  const v = Number(n) || 0
+  return `Rp${v.toLocaleString('id-ID', { maximumFractionDigits: 2 })}`
+}
+
 export function ingredientById(state, id) {
   return state.ingredients.find((i) => i.id === id)
 }
@@ -41,8 +47,14 @@ export function batchCost(batch, state) {
   }, 0)
 }
 
-/** Hasil jualan satu batch = unitsSold × price. */
+/** Hasil jualan satu batch = Σ penjualan (sales ledger).
+ *  Satu batch bisa terjual bertahap dengan harga berbeda — karena itu setiap
+ *  penjualan dicatat (units × price) dan dijumlahkan, BUKAN unitsSold × harga
+ *  terakhir (itu akan menghitung ulang penjualan lama dengan harga baru). */
 export function batchRevenue(batch) {
+  if (Array.isArray(batch.sales) && batch.sales.length > 0) {
+    return batch.sales.reduce((s, sale) => s + (Number(sale.units) || 0) * (Number(sale.price) || 0), 0)
+  }
   return (Number(batch.unitsSold) || 0) * (Number(batch.price) || 0)
 }
 

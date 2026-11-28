@@ -1,3 +1,26 @@
+export function DemoBanner() {
+  return (
+    <div className="rounded-xl bg-accent p-3 text-sm font-semibold text-ink ring-1 ring-accent">
+      DATA DEMO — angka di sini hanya contoh, bukan penjualan beneran. Matikan lewat Pengaturan → Hapus semua data.
+    </div>
+  )
+}
+
+/** Kartu petunjuk langkah berikutnya saat layar masih kosong. */
+export function NextStep({ title, text, actionLabel, onAction }) {
+  return (
+    <div className="rounded-2xl bg-leaf-soft p-4 ring-1 ring-leaf-soft">
+      <p className="font-semibold text-leaf">{title}</p>
+      <p className="mt-1 text-sm text-ink">{text}</p>
+      {actionLabel && onAction && (
+        <button onClick={onAction} className="mt-3 min-h-12 rounded-xl bg-primary px-4 py-2.5 text-sm font-semibold text-white">
+          {actionLabel} →
+        </button>
+      )}
+    </div>
+  )
+}
+
 export function Card({ children, className = '' }) {
   return <div className={`rounded-2xl bg-surface shadow-sm ring-1 ring-border p-4 ${className}`}>{children}</div>
 }

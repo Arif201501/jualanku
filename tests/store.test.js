@@ -5,7 +5,7 @@ import assert from 'node:assert/strict'
 import {
   STATE_KEY, loadState, saveState, resetDemo, clearAll, exportJson, exportCsv,
 } from '../src/lib/store.js'
-import { defaultState } from '../src/lib/demo.js'
+import { defaultState, demoState } from '../src/lib/demo.js'
 
 // ── localStorage palsu ──
 const mem = new Map()
@@ -16,68 +16,100 @@ globalThis.localStorage = {
 }
 
 test('saveState → loadState round-trip (identik)', () => {
-  const s = defaultState()
+  const s = demoState()
   saveState(s)
   assert.deepEqual(loadState(), s)
 })
 
-test('loadState: JSON rusak / struktur salah → kembali ke data default', () => {
-  mem.set(STATE_KEY, '{bukan json')
-  assert.equal(loadState().products[0].name, 'Kembang Tahu')
-  mem.set(STATE_KEY, JSON.stringify({ products: [], ingredients: 'rusak' }))
-  assert.equal(loadState().batches.length, 2)
+test('loadState tanpa data tersimpan → state awal KOSONG (tanpa batch demo)', () => {
   mem.delete(STATE_KEY)
-  assert.equal(loadState().batches.length, 2)
+  const s = loadState()
+  assert.equal(s.demo, false)
+  assert.equal(s.batches.length, 0)
+  assert.equal(s.products[0].name, 'Kembang Tahu')
+  assert.equal(s.products[0].price, 5000)
+  assert.equal(s.ingredients.length, 9)
 })
 
-test('resetDemo menyimpan ulang data default; clearAll mengosongkan', () => {
+test('loadState: JSON rusak / struktur salah → kembali ke data default (kosong)', () => {
+  mem.set(STATE_KEY, '{bukan json')
+  assert.equal(loadState().products[0].name, 'Kembang Tahu')
+  assert.equal(loadState().batches.length, 0)
+  mem.set(STATE_KEY, JSON.stringify({ products: [], ingredients: 'rusak' }))
+  assert.equal(loadState().batches.length, 0)
+  mem.delete(STATE_KEY)
+  assert.equal(loadState().batches.length, 0)
+})
+
+test('loadState: state lama v1.0 (bahan Susu) dimigrasi ke kosong', () => {
+  const lama = defaultState()
+  lama.ingredients.push({ id: 'ing-susu', name: 'Susu', unit: 'liter', stock: 2, minStock: 1, buyPrice: 15000 })
+  lama.batches = [{ id: 'batch-demo-1', productId: 'prod-kembang-tahu', date: '2026-11-27', usage: [], unitsMade: 4, unitsSold: 4, price: 5000 }]
+  mem.set(STATE_KEY, JSON.stringify(lama))
+  const s = loadState()
+  assert.equal(s.batches.length, 0)
+  assert.equal(s.products[0].price, 5000)
+  assert.equal(s.ingredients.some((i) => i.id === 'ing-susu'), false)
+  mem.delete(STATE_KEY)
+})
+
+test('resetDemo memuat data demo (demo=true); clearAll kembali ke kosong', () => {
   const s = resetDemo()
+  assert.equal(s.demo, true)
   assert.equal(s.batches.length, 2)
   assert.deepEqual(loadState(), s)
   const kosong = clearAll()
-  assert.deepEqual(kosong, { products: [], ingredients: [], batches: [] })
+  assert.equal(kosong.demo, false)
+  assert.equal(kosong.batches.length, 0)
+  assert.equal(kosong.products[0].price, 5000)
+  assert.equal(kosong.ingredients.length, 9)
   assert.equal(mem.has(STATE_KEY), false)
-  // loadState sesudah clear → default lagi (aplikasi tidak pernah kosong)
-  assert.equal(loadState().batches.length, 2)
+  // loadState sesudah clear → default kosong lagi
+  const lagi = loadState()
+  assert.equal(lagi.batches.length, 0)
+  assert.equal(lagi.demo, false)
 })
 
-test('exportJson: JSON valid, memuat semua bagian state', () => {
-  const s = defaultState()
+test('exportJson demo: JSON valid, memuat semua bagian state', () => {
+  const s = demoState()
   const parsed = JSON.parse(exportJson(s))
   assert.equal(parsed.aplikasi, 'JualanKu')
+  assert.equal(parsed.demo, true)
   assert.equal(parsed.products.length, 1)
-  assert.equal(parsed.ingredients.length, 5)
+  assert.equal(parsed.ingredients.length, 9)
   assert.equal(parsed.batches.length, 2)
   assert.ok(parsed.diekspor)
 })
 
-test('exportCsv: header + baris batch berisi modal/hasil/laba yang benar', () => {
-  const s = defaultState()
+test('exportCsv demo: header + baris batch berisi modal/hasil/laba yang benar', () => {
+  const s = demoState()
   const csv = exportCsv(s)
   const lines = csv.split('\n')
   assert.equal(lines[0], 'tanggal;produk;unit_dibuat;unit_terjual;harga_per_unit_rp;modal_rp;hasil_rp;laba_rp')
   // Baris batch demo (urut seperti di state): batch1 lalu batch2.
   const row1 = lines[1].split(';')
   assert.equal(row1[1], 'Kembang Tahu')
-  assert.equal(row1[2], '4') // unit_dibuat
-  assert.equal(row1[3], '4') // unit_terjual
-  assert.equal(row1[5], '18540') // modal
-  assert.equal(row1[6], '32000') // hasil
-  assert.equal(row1[7], '13460') // laba
+  assert.equal(row1[2], '10') // unit_dibuat
+  assert.equal(row1[3], '10') // unit_terjual
+  assert.equal(row1[4], '5000') // harga per unit
+  assert.equal(row1[5], '24751') // modal
+  assert.equal(row1[6], '50000') // hasil
+  assert.equal(row1[7], '25249') // laba
   const row2 = lines[2].split(';')
-  assert.equal(row2[2], '8')
+  assert.equal(row2[2], '10')
   assert.equal(row2[3], '6')
-  assert.equal(row2[5], '37080')
-  assert.equal(row2[6], '48000')
-  assert.equal(row2[7], '10920')
+  assert.equal(row2[5], '24751')
+  assert.equal(row2[6], '30000')
+  assert.equal(row2[7], '5249')
   // Bagian bahan ada dan memuat stok demo.
   assert.ok(csv.includes('\n\nbahan;satuan;stok;stok_minimum;harga_beli_rp'))
-  assert.ok(csv.includes('Susu;liter;2;1;15000'))
-  assert.ok(csv.includes('Gula;gram;700;200;17'))
+  assert.ok(csv.includes('Kedelai;gram;500;250;24.4'))
+  assert.ok(csv.includes('Cup PP 300 ml;cup;20;10;500'))
+  assert.ok(!csv.includes('Susu;liter'))
 })
 
 test('exportCsv: karakter ; dan baris baru di nama di-escape', () => {
-  const s = defaultState()
+  const s = demoState()
   s.products[0].name = 'A;B\nC'
   assert.ok(!exportCsv(s).split('\n')[1].includes('A;B'))
 })

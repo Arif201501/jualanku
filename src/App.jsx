@@ -59,10 +59,10 @@ export default function App() {
 
       <main className="px-4 pt-4">
         {tab === 'beranda' && <Home state={state} go={setTab} />}
-        {tab === 'produksi' && <Produce state={state} onSave={addBatch} />}
-        {tab === 'jualan' && <Sell state={state} onSave={(b) => { updateBatch(b); flash('Penjualan tercatat.') }} />}
+        {tab === 'produksi' && <Produce state={state} onSave={addBatch} go={setTab} />}
+        {tab === 'jualan' && <Sell state={state} go={setTab} onSave={(b) => { updateBatch(b); flash('Penjualan tercatat.') }} />}
         {tab === 'stok' && <Stock state={state} onSave={(s) => { setState(s); flash('Stok tersimpan.') }} />}
-        {tab === 'laba' && <Profit state={state} />}
+        {tab === 'laba' && <Profit state={state} go={setTab} />}
         {tab === 'pengaturan' && <Settings state={state} onSave={(s) => { setState(s); flash('Pengaturan tersimpan.') }} />}
       </main>
 

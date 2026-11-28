@@ -1,8 +1,8 @@
 import { useState } from 'react'
-import { batchCost, batchProfit, batchRevenue, fmtDate, fmtRp, productById, remainingUnits } from '../lib/calc.js'
-import { Btn, Card, Field, Num, inputCls } from './ui.jsx'
+import { batchRevenue, fmtDate, fmtRp, productById, remainingUnits } from '../lib/calc.js'
+import { Btn, Card, Field, NextStep, Num, inputCls } from './ui.jsx'
 
-export default function Sell({ state, onSave }) {
+export default function Sell({ state, onSave, go }) {
   const sellable = [...state.batches].sort((a, b) => (b.date + b.id).localeCompare(a.date + a.id))
   const [batchId, setBatchId] = useState(sellable.find((b) => remainingUnits(b) > 0)?.id ?? sellable[0]?.id ?? '')
   const [units, setUnits] = useState('')
@@ -27,17 +27,35 @@ export default function Sell({ state, onSave }) {
 
   function save() {
     if (!batch) return
-    if (!jumlah || jumlah <= 0) { setError('Isi jumlah unit yang terjual.'); return }
-    if (jumlah > sisa) { setError(`Sisa batch ini cuma ${sisa} ${product?.unit ?? 'unit'}.`); return }
-    if (!harga || harga <= 0) { setError('Harga per unit harus lebih dari 0.'); return }
-    onSave({ ...batch, unitsSold: (Number(batch.unitsSold) || 0) + jumlah, price: harga })
+    if (!jumlah || jumlah <= 0) { setError('Isi jumlah cup yang terjual.'); return }
+    if (jumlah > sisa) { setError(`Sisa batch ini cuma ${sisa} ${product?.unit ?? 'cup'}.`); return }
+    if (!harga || harga <= 0) { setError('Harga per cup harus lebih dari 0.'); return }
+    // Catat penjualan ke ledger batch (units × harga saat itu) supaya hasil
+    // penjualan lama tidak ikut berubah kalau harga jual berikutnya beda.
+    const sales = [...(batch.sales ?? []), { units: jumlah, price: harga }]
+    onSave({ ...batch, unitsSold: (Number(batch.unitsSold) || 0) + jumlah, sales })
     setDone(`Tercatat: ${jumlah} ${product?.unit ?? ''} ${product?.name ?? ''} × ${fmtRp(harga)} = ${fmtRp(jumlah * harga)}.`)
     setUnits('')
     setError('')
+    // Kalau batch ini habis terjual, pindah otomatis ke batch berikutnya yang masih ada sisa.
+    if (jumlah >= sisa) {
+      const next = sellable.find((b) => b.id !== batch.id && remainingUnits(b) > 0)
+      if (next) { setBatchId(next.id); setUnits(''); setPrice(''); setError('') }
+    }
   }
 
   if (state.batches.length === 0) {
-    return <Card><p className="text-sm text-ink-soft">Belum ada batch. Catat produksi dulu.</p></Card>
+    return (
+      <div className="space-y-4">
+        <h1 className="text-xl font-bold">Jualan — catat penjualan</h1>
+        <NextStep
+          title="Belum ada batch — belum ada yang bisa dijual"
+          text="Catat dulu batch yang dibuat di Produksi, baru catat penjualannya di sini."
+          actionLabel="Catat produksi"
+          onAction={() => go('produksi')}
+        />
+      </div>
+    )
   }
 
   return (
@@ -58,16 +76,16 @@ export default function Sell({ state, onSave }) {
             </select>
           </Field>
           {batch && (
-            <p className="rounded-xl bg-surface-warm p-3 text-sm">
-              Batch {fmtDate(batch.date)} · dibuat {batch.unitsMade} · sudah terjual {batch.unitsSold} ·{' '}
-              <b>sisa {sisa} {product?.unit ?? ''}</b> · modal {fmtRp(batchCost(batch, state))} · hasil sejauh ini {fmtRp(batchRevenue(batch))} · laba {fmtRp(batchProfit(batch, state))}
-            </p>
+            <div className="space-y-1 rounded-xl bg-surface-warm p-3 text-sm">
+              <p>Batch {fmtDate(batch.date)} · dibuat {batch.unitsMade} · sudah terjual {batch.unitsSold} · <b>sisa {sisa} {product?.unit ?? ''}</b></p>
+              <p>Hasil batch ini sejauh ini: <b>{fmtRp(batchRevenue(batch))}</b></p>
+            </div>
           )}
           <div className="grid grid-cols-2 gap-3">
-            <Field label={`Unit terjual (${product?.unit ?? ''})`} hint={`Maks ${sisa}`}>
+            <Field label={`Cup terjual`} hint={`Paling banyak ${sisa}`}>
               <Num value={units} min={1} onChange={setUnits} placeholder={String(sisa)} />
             </Field>
-            <Field label="Harga per unit (Rp)" hint={`Harga produk: ${fmtRp(hargaDefault)}`}>
+            <Field label="Harga per cup (Rp)" hint={`Harga biasa: ${fmtRp(hargaDefault)}`}>
               <Num value={price} min={1} onChange={setPrice} placeholder={String(hargaDefault)} />
             </Field>
           </div>

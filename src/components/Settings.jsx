@@ -33,13 +33,13 @@ function ProductEditor({ product, ingredients, onSave, onCancel }) {
       <div className="grid grid-cols-3 gap-3">
         <Field label="Satuan"><input className={inputCls} value={unit} onChange={(e) => setUnit(e.target.value)} /></Field>
         <Field label="Harga jual (Rp)"><Num value={price} min={1} onChange={setPrice} /></Field>
-        <Field label="Unit per resep"><Num value={batchSize} min={1} onChange={setBatchSize} /></Field>
+        <Field label="Hasil per resep"><Num value={batchSize} min={1} onChange={setBatchSize} /></Field>
       </div>
-      <Field label="Panduan teknik (tampil saat produksi)">
+      <Field label="Cara membuat (tampil saat produksi)">
         <textarea className={inputCls} rows={4} value={technique} onChange={(e) => setTechnique(e.target.value)} placeholder="Langkah-langkah membuat produk ini…" />
       </Field>
       <div>
-        <p className="text-sm font-medium text-ink">Resep (per {batchSize} {unit})</p>
+        <p className="text-sm font-medium text-ink">Bahan untuk {batchSize} {unit}</p>
         {recipe.length === 0 && <p className="mt-1 text-sm text-ink-soft">Belum ada bahan di resep.</p>}
         <ul className="mt-2 space-y-2">
           {recipe.map((r) => {
@@ -62,8 +62,10 @@ function ProductEditor({ product, ingredients, onSave, onCancel }) {
             </select>
             <div className="w-28 shrink-0"><Num value={newQty} min={0} step={0.1} onChange={setNewQty} placeholder="Jumlah" /></div>
             <Btn variant="ghost" onClick={() => {
-              if (!newIng || !newQty || newQty <= 0) return
-              setRecipe([...recipe, { ingredientId: newIng, qty: Number(newQty) }])
+              const available = ingredients.filter((i) => !recipe.some((r) => r.ingredientId === i.id))
+              const ingId = available.some((i) => i.id === newIng) ? newIng : available[0]?.id
+              if (!ingId || !newQty || newQty <= 0) return
+              setRecipe([...recipe, { ingredientId: ingId, qty: Number(newQty) }])
               setNewQty('')
             }}>+ Bahan</Btn>
           </div>
@@ -132,27 +134,37 @@ export default function Settings({ state, onSave }) {
 
       <Card>
         <p className="font-semibold">Bahan</p>
-        <p className="mt-1 text-sm text-ink-soft">Bahan dikelola di halaman Stok (tambah / edit stok, harga beli, minimum). {state.ingredients.length} bahan saat ini.</p>
+        <p className="mt-1 text-sm text-ink-soft">Bahan dikelola di halaman Stok (tambah / edit stok, harga beli, batas beli lagi). {state.ingredients.length} bahan saat ini.</p>
       </Card>
 
       <Card>
         <p className="font-semibold">Data</p>
+        <p className="mt-1 text-sm text-ink-soft">
+          {state.demo === true
+            ? 'Saat ini memakai DATA DEMO — angka laba/penjualan di aplikasi hanya contoh, bukan penjualan beneran.'
+            : 'Data saat ini bukan data demo. Laba yang tampil berasal dari batch yang dicatat sendiri.'}
+        </p>
         <div className="mt-3 flex flex-wrap gap-2">
-          <Btn variant="ghost" onClick={() => download('jualanku.json', exportJson(state), 'application/json')}>⬇ Ekspor JSON</Btn>
-          <Btn variant="ghost" onClick={() => download('jualanku.csv', exportCsv(state), 'text/csv')}>⬇ Ekspor CSV</Btn>
+          <Btn variant="ghost" onClick={() => download('jualanku.json', exportJson(state), 'application/json')}>⬇ Unduh data (JSON)</Btn>
+          <Btn variant="ghost" onClick={() => download('jualanku.csv', exportCsv(state), 'text/csv')}>⬇ Unduh data (CSV)</Btn>
+          <Btn variant="warn" onClick={() => {
+            if (!window.confirm('Muat data demo? Data sekarang akan diganti dengan contoh 2 batch kembang tahu.')) return
+            onSave(resetDemo())
+            setMsg('Data demo dimuat. Angka di Beranda dan Laba sekarang bertanda DATA DEMO — itu contoh, bukan penjualan beneran.')
+          }}>▶ Muat data demo</Btn>
           <Btn variant="warn" onClick={() => {
             if (!window.confirm('Kembalikan data demo awal? Data sekarang akan diganti.')) return
             onSave(resetDemo())
             setMsg('Data demo dipulihkan.')
           }}>↺ Reset data demo</Btn>
           <Btn variant="danger" onClick={() => {
-            if (!window.confirm('Hapus SEMUA data (produk, bahan, batch)? Ini tidak bisa dibatalkan.')) return
+            if (!window.confirm('Hapus SEMUA batch dan kembali ke data awal yang kosong? Produk dan bahan kembali ke bawaan. Ini tidak bisa dibatalkan.')) return
             onSave(clearAll())
-            setMsg('Semua data dihapus.')
+            setMsg('Semua data dihapus — aplikasi kembali kosong (laba Rp0).')
           }}>Hapus semua data</Btn>
         </div>
         <p className="mt-3 text-xs text-ink-soft">
-          Semua data tersimpan lokal di perangkat ini (localStorage, kunci “jualanku.v1”). Tanpa akun, tanpa cloud, tanpa internet.
+          Semua data tersimpan di HP ini saja. Tanpa akun, tanpa internet.
         </p>
       </Card>
     </div>

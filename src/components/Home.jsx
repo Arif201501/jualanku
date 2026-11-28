@@ -1,5 +1,5 @@
-import { batchCost, batchProfit, batchRevenue, dailyProfit, dailyRevenue, dailyUnitsSold, fmtDate, fmtRp, lowStock, productById, todayStr } from '../lib/calc.js'
-import { Card } from './ui.jsx'
+import { batchProfit, dailyProfit, dailyRevenue, dailyUnitsSold, fmtDate, fmtRp, lowStock, productById, todayStr } from '../lib/calc.js'
+import { Card, DemoBanner, NextStep } from './ui.jsx'
 
 export default function Home({ state, go }) {
   const today = todayStr()
@@ -12,20 +12,36 @@ export default function Home({ state, go }) {
 
   return (
     <div className="space-y-4">
+      {state.demo === true && <DemoBanner />}
       <h1 className="text-xl font-bold">Hari ini — {fmtDate(today)}</h1>
+
+      {state.batches.length === 0 ? (
+        <NextStep
+          title="Belum ada batch — mulai dari Produksi"
+          text="Langkahnya: 1) Catat batch di Produksi, 2) catat yang terjual di Jualan, 3) lihat laba di Laba. Stok bahan awal sudah terisi."
+          actionLabel="Catat produksi"
+          onAction={() => go('produksi')}
+        />
+      ) : terjual === 0 ? (
+        <NextStep
+          title="Belum ada penjualan hari ini"
+          text="Batch sudah ada. Kalau ada yang laku, catat di Jualan supaya laba kehitung."
+          actionLabel="Catat penjualan"
+          onAction={() => go('jualan')}
+        />
+      ) : null}
 
       <div className="grid grid-cols-2 gap-3">
         <Card className="!bg-primary !ring-primary text-white">
           <p className="text-sm text-amber-100">Laba hari ini</p>
           <p className="text-2xl font-bold">{fmtRp(laba)}</p>
-          <p className="text-xs text-amber-100">Hasil {fmtRp(hasil)}</p>
         </Card>
         <Card>
-          <p className="text-sm text-ink-soft">Unit terjual</p>
-          <p className="text-2xl font-bold">{terjual} unit</p>
-          <p className="text-xs text-ink-soft">{batchHariIni} batch hari ini</p>
+          <p className="text-sm text-ink-soft">Hasil hari ini</p>
+          <p className="text-2xl font-bold">{fmtRp(hasil)}</p>
         </Card>
       </div>
+      <p className="text-sm text-ink-soft">Terjual hari ini: <b className="text-ink">{terjual} {state.products[0]?.unit ?? 'cup'}</b> · {batchHariIni} batch hari ini</p>
 
       {menipis.length > 0 && (
         <Card className="!bg-warn-soft !ring-warn-soft">
@@ -33,7 +49,7 @@ export default function Home({ state, go }) {
           <ul className="mt-2 space-y-1 text-sm text-warn">
             {menipis.map((i) => (
               <li key={i.id}>
-                {i.name}: sisa {i.stock} {i.unit} (minimum {i.minStock} {i.unit})
+                {i.name}: sisa {i.stock} {i.unit} (beli lagi kalau sisa {i.minStock} {i.unit})
               </li>
             ))}
           </ul>
@@ -67,12 +83,11 @@ export default function Home({ state, go }) {
                   <div>
                     <p className="font-medium">{p ? p.name : 'Produk dihapus'}</p>
                     <p className="text-xs text-ink-soft">
-                      {fmtDate(b.date)} · {b.unitsMade} {p?.unit ?? ''} dibuat · {b.unitsSold} terjual · modal {fmtRp(batchCost(b, state))}
+                      {fmtDate(b.date)} · {b.unitsMade} {p?.unit ?? ''} dibuat · {b.unitsSold} terjual
                     </p>
                   </div>
                   <div className="text-right">
-                    <p className="font-semibold">{fmtRp(batchRevenue(b))}</p>
-                    <p className={`text-xs ${batchProfit(b, state) >= 0 ? 'text-primary' : 'text-danger'}`}>
+                    <p className={`font-semibold ${batchProfit(b, state) >= 0 ? 'text-primary' : 'text-danger'}`}>
                       laba {fmtRp(batchProfit(b, state))}
                     </p>
                   </div>

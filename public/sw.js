@@ -60,8 +60,11 @@ self.addEventListener("fetch", (event) => {
         })
         .catch(() =>
           caches
-            .match(request)
-            .then((cached) => cached || caches.match("/jualanku/index.html"))
+            // ignoreVary: respons server membawa "Vary: Origin" sementara
+            // request <script>/<link crossorigin> mengirim header Origin —
+            // tanpa ini, caches.match selalu MISS offline dan aplikasi blank.
+            .match(request, { ignoreVary: true })
+            .then((cached) => cached || caches.match("/jualanku/index.html", { ignoreVary: true }))
             .then(
               (cached) =>
                 cached ||
@@ -79,8 +82,9 @@ self.addEventListener("fetch", (event) => {
   }
 
   // Aset statis (JS/CSS/gambar/manifest): cache-first, isi cache dari jaringan.
+  // ignoreVary: lihat catatan di handler navigasi (Vary: Origin vs crossorigin).
   event.respondWith(
-    caches.match(request).then(
+    caches.match(request, { ignoreVary: true }).then(
       (cached) =>
         cached ||
         fetch(request).then((response) => {

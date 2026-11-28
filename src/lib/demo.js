@@ -1,92 +1,134 @@
 // ── JualanKu — data default + demo ──
-// Produk default pertama: Kembang Tahu (resep per batch = 4 cup).
-// Angka demo: batch 27 Nov (4 cup, laku 4) + batch 26 Nov (8 cup, laku 6).
-// Modal batch 4 cup = 1×15000 + 5×200 + 20×12 + 100×17 + 20×30 = Rp18.540
-//   → hasil 4×8000 = Rp32.000 → laba Rp13.460.
-// Modal batch 8 cup (resep ×2) = Rp37.080 → hasil 6×8000 = Rp48.000 → laba Rp10.920.
-// Stok bahan di bawah SUDAH dikurangi pemakaian kedua batch demo itu
-// (susu 5−3=2, GDL 100−15=85, maizena 500−60=440, gula 1000−300=700, jahe 300−60=240).
+// Produk default: Kembang Tahu, resep jualan 10 cup @300 ml
+// (sumber: resep-kembang-tahu-10-cup.md — 250 g kedelai → ~2 L susu → 10 cup;
+//  per cup = 200 ml tahu + 100 ml kuah; harga jual Rp5.000/cup).
+// Bos MEMBELI kedelai dan membuat susu kedelai sendiri — TIDAK ada bahan "Susu".
+//
+// Modal satu batch 10 cup (hitung tangan, harga beli diturunkan dari tabel
+// modal resep 10-cup — lihat README untuk perhitungannya):
+//   Kedelai    250 g    × Rp24,4/g   = Rp6.100
+//   GDL        4 g      × Rp350/g    = Rp1.400
+//   Maizena    3 sdm    × Rp167/sdm  = Rp501
+//   Gula merah 150 g    × Rp25/g     = Rp3.750
+//   Gula pasir 5 sdm    × Rp260/sdm  = Rp1.300
+//   Jahe       150 g    × Rp28/g     = Rp4.200
+//   Daun pandan 2 lbr   × Rp250/lbr  = Rp500
+//   Gas        1 batch  × Rp2.000    = Rp2.000
+//   Cup PP     10 cup   × Rp500/cup  = Rp5.000
+//   TOTAL MODAL = Rp24.751 → hasil 10×Rp5.000 = Rp50.000 → laba Rp25.249.
+//
+// Stok awal default = cukup untuk 4 batch (40 cup). Stok demo = stok awal
+// dikurangi pemakaian kedua batch demo (2× resep di atas).
 
 import { todayStr } from './calc.js'
 
 export const TEKNIK_KEMBANG_TAHU =
-  '1) Siapkan GDL + maizena dulu (larutkan). 2) Rebus susu sampai mendidih. ' +
-  '3) Tuang susu 1–2 menit setelah mendidih, saat masih panas ~85°C ke atas. ' +
-  '4) JANGAN tunggu sampai 8 menit — susu keburu dingin dan kembang tahu gagal. ' +
-  '5) Diamkan sampai mengeras, sajikan dengan kuah jahe.'
+  '1) Rendam kedelai 6–8 jam, buang air rendaman, kupas kulit arinya. ' +
+  '2) Blender 2 batch (tiap batch 125 g kedelai + 1.200 ml air, jar efektif 1,5 L), saring pakai kain sampai dapat ~2 L susu kedelai. ' +
+  '3) Rebus susu api kecil sambil diaduk sampai mendidih, buang buih. Matikan api, tunggu 1–2 menit saja sampai tidak mendidih lagi (~85°C). JANGAN tunggu 10 menit — di bawah 70°C GDL tidak bekerja (penyebab gagal 16 Nov). ' +
+  '4) Sementara itu larutkan GDL + maizena + 3 sdm air di mangkok kecil sampai benar-benar larut. ' +
+  '5) Tuang larutan GDL ke dasar mangkok besar, lalu tuang susu dari ketinggian 30–40 cm supaya tercampur sendiri. ' +
+  '6) JANGAN diaduk dan JANGAN digoyang setelah susu masuk. Diamkan 30 menit sampai mengeras. ' +
+  '7) Kuah jahe: rebus gula merah, gula pasir, jahe, pandan + 1.300 ml air sampai mendidih, saring. Sajikan 200 ml tahu + 100 ml kuah per cup 300 ml.'
 
-export function defaultState() {
+const RECIPE_10_CUP = [
+  { ingredientId: 'ing-kedelai', qty: 250 },
+  { ingredientId: 'ing-gdl', qty: 4 },
+  { ingredientId: 'ing-maizena', qty: 3 },
+  { ingredientId: 'ing-gula-merah', qty: 150 },
+  { ingredientId: 'ing-gula-pasir', qty: 5 },
+  { ingredientId: 'ing-jahe', qty: 150 },
+  { ingredientId: 'ing-pandan', qty: 2 },
+  { ingredientId: 'ing-gas', qty: 1 },
+  { ingredientId: 'ing-cup', qty: 10 },
+]
+
+const STARTER_INGREDIENTS = [
+  { id: 'ing-kedelai', name: 'Kedelai', unit: 'gram', stock: 1000, minStock: 250, buyPrice: 24.4 },
+  { id: 'ing-gdl', name: 'GDL', unit: 'gram', stock: 40, minStock: 4, buyPrice: 350 },
+  { id: 'ing-maizena', name: 'Maizena', unit: 'sdm', stock: 24, minStock: 3, buyPrice: 167 },
+  { id: 'ing-gula-merah', name: 'Gula merah', unit: 'gram', stock: 600, minStock: 150, buyPrice: 25 },
+  { id: 'ing-gula-pasir', name: 'Gula pasir', unit: 'sdm', stock: 40, minStock: 5, buyPrice: 260 },
+  { id: 'ing-jahe', name: 'Jahe', unit: 'gram', stock: 600, minStock: 150, buyPrice: 28 },
+  { id: 'ing-pandan', name: 'Daun pandan', unit: 'lembar', stock: 8, minStock: 2, buyPrice: 250 },
+  { id: 'ing-gas', name: 'Gas', unit: 'batch', stock: 8, minStock: 1, buyPrice: 2000 },
+  { id: 'ing-cup', name: 'Cup PP 300 ml', unit: 'cup', stock: 40, minStock: 10, buyPrice: 500 },
+]
+
+function baseState() {
   return {
+    demo: false,
     products: [
       {
         id: 'prod-kembang-tahu',
         name: 'Kembang Tahu',
         unit: 'cup',
-        price: 8000,
-        batchSize: 4,
+        price: 5000,
+        batchSize: 10,
         technique: TEKNIK_KEMBANG_TAHU,
-        recipe: [
-          { ingredientId: 'ing-susu', qty: 1 },
-          { ingredientId: 'ing-gdl', qty: 5 },
-          { ingredientId: 'ing-maizena', qty: 20 },
-          { ingredientId: 'ing-gula', qty: 100 },
-          { ingredientId: 'ing-jahe', qty: 20 },
-        ],
+        recipe: RECIPE_10_CUP.map((r) => ({ ...r })),
       },
     ],
-    ingredients: [
-      { id: 'ing-susu', name: 'Susu', unit: 'liter', stock: 2, minStock: 1, buyPrice: 15000 },
-      { id: 'ing-gdl', name: 'GDL', unit: 'gram', stock: 85, minStock: 20, buyPrice: 200 },
-      { id: 'ing-maizena', name: 'Maizena', unit: 'gram', stock: 440, minStock: 100, buyPrice: 12 },
-      { id: 'ing-gula', name: 'Gula', unit: 'gram', stock: 700, minStock: 200, buyPrice: 17 },
-      { id: 'ing-jahe', name: 'Jahe', unit: 'gram', stock: 240, minStock: 50, buyPrice: 30 },
-    ],
-    batches: [
-      {
-        id: 'batch-demo-1',
-        productId: 'prod-kembang-tahu',
-        date: todayStr(-1),
-        usage: [
-          { ingredientId: 'ing-susu', qty: 1 },
-          { ingredientId: 'ing-gdl', qty: 5 },
-          { ingredientId: 'ing-maizena', qty: 20 },
-          { ingredientId: 'ing-gula', qty: 100 },
-          { ingredientId: 'ing-jahe', qty: 20 },
-        ],
-        unitsMade: 4,
-        unitsSold: 4,
-        price: 8000,
-      },
-      {
-        id: 'batch-demo-2',
-        productId: 'prod-kembang-tahu',
-        date: todayStr(-2),
-        usage: [
-          { ingredientId: 'ing-susu', qty: 2 },
-          { ingredientId: 'ing-gdl', qty: 10 },
-          { ingredientId: 'ing-maizena', qty: 40 },
-          { ingredientId: 'ing-gula', qty: 200 },
-          { ingredientId: 'ing-jahe', qty: 40 },
-        ],
-        unitsMade: 8,
-        unitsSold: 6,
-        price: 8000,
-      },
-    ],
+    ingredients: STARTER_INGREDIENTS.map((i) => ({ ...i })),
+    batches: [],
   }
 }
 
-/** State kosong (tanpa batch demo) tapi tetap ada produk + bahan default. */
+/**
+ * State AWAL aplikasi: KOSONG — tanpa batch, tanpa penjualan, laba Rp0.
+ * Produk + bahan bawaan tetap ada supaya bos bisa langsung mencatat produksi.
+ */
+export function defaultState() {
+  return baseState()
+}
+
+/** Alias: state kosong (tanpa batch demo). */
 export function emptyState() {
-  const s = defaultState()
-  s.batches = []
-  // Kembalikan stok ke stok awal demo (belum ada pemakaian).
+  return baseState()
+}
+
+/**
+ * Data demo — HANYA dimuat lewat tombol "Muat data demo" di Pengaturan.
+ * Dua batch 10 cup (kemarin laku 10, 2 hari lalu laku 6), harga Rp5.000/cup.
+ * Batch 10 cup: modal Rp24.751 → hasil 10×5000 = Rp50.000 → laba Rp25.249.
+ * Batch 10 cup laku 6: modal Rp24.751 → hasil 6×5000 = Rp30.000 → laba Rp5.249.
+ * Stok demo = stok awal − pemakaian kedua batch (kedelai 1000−500=500, dst).
+ */
+export function demoState() {
+  const s = baseState()
+  s.demo = true
   s.ingredients = [
-    { id: 'ing-susu', name: 'Susu', unit: 'liter', stock: 5, minStock: 1, buyPrice: 15000 },
-    { id: 'ing-gdl', name: 'GDL', unit: 'gram', stock: 100, minStock: 20, buyPrice: 200 },
-    { id: 'ing-maizena', name: 'Maizena', unit: 'gram', stock: 500, minStock: 100, buyPrice: 12 },
-    { id: 'ing-gula', name: 'Gula', unit: 'gram', stock: 1000, minStock: 200, buyPrice: 17 },
-    { id: 'ing-jahe', name: 'Jahe', unit: 'gram', stock: 300, minStock: 50, buyPrice: 30 },
+    { id: 'ing-kedelai', name: 'Kedelai', unit: 'gram', stock: 500, minStock: 250, buyPrice: 24.4 },
+    { id: 'ing-gdl', name: 'GDL', unit: 'gram', stock: 32, minStock: 4, buyPrice: 350 },
+    { id: 'ing-maizena', name: 'Maizena', unit: 'sdm', stock: 18, minStock: 3, buyPrice: 167 },
+    { id: 'ing-gula-merah', name: 'Gula merah', unit: 'gram', stock: 300, minStock: 150, buyPrice: 25 },
+    { id: 'ing-gula-pasir', name: 'Gula pasir', unit: 'sdm', stock: 30, minStock: 5, buyPrice: 260 },
+    { id: 'ing-jahe', name: 'Jahe', unit: 'gram', stock: 300, minStock: 150, buyPrice: 28 },
+    { id: 'ing-pandan', name: 'Daun pandan', unit: 'lembar', stock: 4, minStock: 2, buyPrice: 250 },
+    { id: 'ing-gas', name: 'Gas', unit: 'batch', stock: 6, minStock: 1, buyPrice: 2000 },
+    { id: 'ing-cup', name: 'Cup PP 300 ml', unit: 'cup', stock: 20, minStock: 10, buyPrice: 500 },
+  ]
+  s.batches = [
+    {
+      id: 'batch-demo-1',
+      productId: 'prod-kembang-tahu',
+      date: todayStr(-1),
+      usage: RECIPE_10_CUP.map((r) => ({ ...r })),
+      unitsMade: 10,
+      unitsSold: 10,
+      price: 5000,
+      sales: [{ units: 10, price: 5000 }],
+    },
+    {
+      id: 'batch-demo-2',
+      productId: 'prod-kembang-tahu',
+      date: todayStr(-2),
+      usage: RECIPE_10_CUP.map((r) => ({ ...r })),
+      unitsMade: 10,
+      unitsSold: 6,
+      price: 5000,
+      sales: [{ units: 6, price: 5000 }],
+    },
   ]
   return s
 }
