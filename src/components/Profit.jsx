@@ -1,4 +1,4 @@
-import { fmtRp, last7Days, productById, batchProfit, fmtDate } from '../lib/calc.js'
+import { fmtRp, last7Days, productById, batchProfit, fmtDate, remainingUnits } from '../lib/calc.js'
 import { Card, DemoBanner, NextStep } from './ui.jsx'
 
 export default function Profit({ state, go }) {
@@ -62,12 +62,17 @@ export default function Profit({ state, go }) {
       </Card>
       <Card>
         <p className="font-semibold">Semua batch</p>
+        {/* MINOR-1 (review ronde 3): angka di bawah ini memakai modal PENUH
+            batch — cup yang belum terjual masih stok, bukan rugi. Laba
+            harian di atas hanya memakai modal cup yang terjual hari itu. */}
+        <p className="mt-1 text-xs text-ink-soft">Laba batch memakai modal penuh batch — yang belum terjual masih stok, bukan rugi.</p>
         {state.batches.length === 0 ? (
           <p className="mt-2 text-sm text-ink-soft">Belum ada batch.</p>
         ) : (
           <ul className="mt-2 divide-y divide-border text-sm">
             {[...state.batches].sort((a, b) => (b.date + b.id).localeCompare(a.date + a.id)).map((b) => {
               const p = productById(state, b.productId)
+              const sisa = remainingUnits(b)
               return (
                 <li key={b.id} className="py-2">
                   <div className="flex justify-between">
@@ -75,7 +80,7 @@ export default function Profit({ state, go }) {
                     <span className={`font-semibold ${batchProfit(b, state) >= 0 ? 'text-primary' : 'text-danger'}`}>{fmtRp(batchProfit(b, state))}</span>
                   </div>
                   <p className="text-xs text-ink-soft">
-                    {b.unitsMade} dibuat · {b.unitsSold} terjual
+                    {b.unitsMade} dibuat · {b.unitsSold} terjual{sisa > 0 ? ` · ${sisa} ${p?.unit ?? 'cup'} masih stok` : ''}
                   </p>
                 </li>
               )

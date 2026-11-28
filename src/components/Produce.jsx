@@ -19,6 +19,10 @@ export default function Produce({ state, onSave, go }) {
   }, [product, unitsMade])
 
   const shownUsage = usage ?? defaultUsage
+  // MINOR-3 (review ronde 3): judul menghitung HANYA baris yang benar-benar
+  // tampil — bahan yang sudah dihapus di Stok tidak dirender (return null
+  // di map bawah), jadi tidak boleh ikut dihitung di "(N bahan)".
+  const visibleUsageCount = shownUsage.filter((u) => ingredientById(state, u.ingredientId)).length
   const modal = shownUsage.reduce((s, u) => {
     const ing = ingredientById(state, u.ingredientId)
     return s + (Number(u.qty) || 0) * (ing ? Number(ing.buyPrice) || 0 : 0)
@@ -96,7 +100,7 @@ export default function Produce({ state, onSave, go }) {
 
           <details className="rounded-xl bg-surface-warm p-3">
             <summary className="cursor-pointer text-sm font-medium text-ink">
-              Bahan terpakai ({shownUsage.length} bahan) — lihat / ubah
+              Bahan terpakai ({visibleUsageCount} bahan) — lihat / ubah
             </summary>
             <div className="mt-2 space-y-2">
               {shownUsage.map((u) => {

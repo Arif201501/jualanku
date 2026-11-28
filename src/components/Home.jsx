@@ -1,4 +1,4 @@
-import { batchProfit, dailyProfit, dailyRevenue, dailyUnitsSold, fmtDate, fmtRp, lowStock, productById, todayStr } from '../lib/calc.js'
+import { batchProfit, dailyProfit, dailyRevenue, dailyUnitsSold, fmtDate, fmtRp, lowStock, productById, remainingUnits, salesOnDate, todayStr } from '../lib/calc.js'
 import { Card, DemoBanner, NextStep } from './ui.jsx'
 
 export default function Home({ state, go }) {
@@ -6,7 +6,10 @@ export default function Home({ state, go }) {
   const laba = dailyProfit(state, today)
   const hasil = dailyRevenue(state, today)
   const terjual = dailyUnitsSold(state, today)
-  const batchHariIni = state.batches.filter((b) => b.date === today).length
+  // MINOR-2 (review ronde 3): "batch hari ini" = batch yang ADA PENJUALAN
+  // hari ini (konsisten dengan last7Days[].batches), BUKAN batch yang dibuat
+  // hari ini — batch kemarin yang laku hari ini tetap terhitung.
+  const batchHariIni = new Set(salesOnDate(state, today).map((e) => e.batch.id)).size
   const menipis = lowStock(state)
   const recent = [...state.batches].sort((a, b) => (b.date + b.id).localeCompare(a.date + a.id)).slice(0, 5)
 
@@ -41,7 +44,7 @@ export default function Home({ state, go }) {
           <p className="text-2xl font-bold">{fmtRp(hasil)}</p>
         </Card>
       </div>
-      <p className="text-sm text-ink-soft">Terjual hari ini: <b className="text-ink">{terjual} {state.products[0]?.unit ?? 'cup'}</b> · {batchHariIni} batch hari ini</p>
+      <p className="text-sm text-ink-soft">Terjual hari ini: <b className="text-ink">{terjual} {state.products[0]?.unit ?? 'cup'}</b> · {batchHariIni} batch terjual hari ini</p>
 
       {menipis.length > 0 && (
         <Card className="!bg-warn-soft !ring-warn-soft">
@@ -72,12 +75,18 @@ export default function Home({ state, go }) {
 
       <Card>
         <p className="font-semibold">Batch terakhir</p>
+        {/* MINOR-1 (review ronde 3): laba per batch memakai modal PENUH batch,
+            sedangkan "Laba hari ini" hanya memakai modal cup yang terjual —
+            jadi batch yang belum habis bisa tampil minus padahal hari ini
+            untung. Cup yang belum terjual itu masih stok, bukan kerugian. */}
+        <p className="mt-1 text-xs text-ink-soft">Laba batch memakai modal penuh batch — yang belum terjual masih stok, bukan rugi.</p>
         {recent.length === 0 ? (
           <p className="mt-2 text-sm text-ink-soft">Belum ada batch. Mulai dari Produksi.</p>
         ) : (
           <ul className="mt-2 divide-y divide-border text-sm">
             {recent.map((b) => {
               const p = productById(state, b.productId)
+              const sisa = remainingUnits(b)
               return (
                 <li key={b.id} className="flex items-center justify-between gap-2 py-2">
                   <div>
@@ -87,9 +96,19 @@ export default function Home({ state, go }) {
                     </p>
                   </div>
                   <div className="text-right">
-                    <p className={`font-semibold ${batchProfit(b, state) >= 0 ? 'text-primary' : 'text-danger'}`}>
-                      laba {fmtRp(batchProfit(b, state))}
-                    </p>
+                    {sisa > 0 ? (
+                      <>
+                        <p className="text-xs text-ink-soft">laba sejauh ini</p>
+                        <p className={`font-semibold ${batchProfit(b, state) >= 0 ? 'text-primary' : 'text-danger'}`}>
+                          {fmtRp(batchProfit(b, state))}
+                        </p>
+                        <p className="text-[11px] text-ink-soft">sisa {sisa} {p?.unit ?? 'cup'} masih stok</p>
+                      </>
+                    ) : (
+                      <p className={`font-semibold ${batchProfit(b, state) >= 0 ? 'text-primary' : 'text-danger'}`}>
+                        laba {fmtRp(batchProfit(b, state))}
+                      </p>
+                    )}
                   </div>
                 </li>
               )

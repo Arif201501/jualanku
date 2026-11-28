@@ -230,3 +230,15 @@ test('KRITIS-2: batch tanpa ledger penjualan tetap dihitung di tanggal batch', (
   assert.equal(dailyRevenue(st, todayStr(-2)), 15000)
   assert.equal(dailyProfit(st, todayStr(-2)), Math.round(15000 - 3 * 2475.1))
 })
+
+// ── MINOR-2 (review ronde 3): "batch hari ini" di Beranda = batch yang ADA
+// PENJUALAN hari ini (salesOnDate), bukan batch yang DIBUAT hari ini ──
+test('MINOR-2: batch dibuat kemarin tapi laku hari ini = 1 batch terjual hari ini, 0 batch dibuat hari ini', () => {
+  const st = batchKemarinTerjualHariIni(todayStr())
+  const dibuatHariIni = st.batches.filter((b) => b.date === todayStr()).length
+  const terjualHariIni = new Set(salesOnDate(st, todayStr()).map((e) => e.batch.id)).size
+  assert.equal(dibuatHariIni, 0)
+  assert.equal(terjualHariIni, 1)
+  // Sisa batch (MINOR-1): 10 dibuat − 4 terjual = 6 cup masih stok.
+  assert.equal(remainingUnits(st.batches[0]), 6)
+})
