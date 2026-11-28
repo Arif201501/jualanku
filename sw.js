@@ -8,6 +8,7 @@ const APP_SHELL = [
   "/jualanku/",
   "/jualanku/index.html",
   "/jualanku/manifest.webmanifest",
+  "/jualanku/favicon.svg",
   "/jualanku/icons/icon-192.png",
   "/jualanku/icons/icon-512.png",
   "/jualanku/icons/icon-512-maskable.png",
