@@ -1,126 +1,142 @@
-import { useEffect, useState } from 'react'
-import { loadState, saveState } from './lib/store.js'
+// ── JualanKu v2 — shell aplikasi (7 tab, 1 ketukan) ───────────────────
+// Navigasi bawah 7 tab — semua terjangkau 1 ketukan (keputusan 1).
+// Slot tab "Agen" dibaca lewat import.meta.glob: kalau file
+// ./components/AgenTab.jsx BELUM ADA (Builder 2 belum mengisinya),
+// tab menampilkan "Agen segera hadir" dan build tetap jalan.
+// Begitu Builder 2 membuat file itu (default export komponen React),
+// tab Agen langsung hidup tanpa perubahan apa pun di file ini.
+
+import { useState } from 'react'
+import { loadState, needsOnboarding, saveState } from './lib/store.js'
+import { getBusiness } from './lib/data.js'
+import { defaultUnit } from './lib/calc.js'
 import Home from './components/Home.jsx'
+import Onboarding from './components/Onboarding.jsx'
 import Produce from './components/Produce.jsx'
 import Sell from './components/Sell.jsx'
 import Stock from './components/Stock.jsx'
 import Profit from './components/Profit.jsx'
-import Agent from './components/Agent.jsx'
 import Settings from './components/Settings.jsx'
-import NavIcon from './components/NavIcon.jsx'
+import { Card } from './components/ui.jsx'
+
+// Slot Agen (milik Builder 2). Glob yang tidak cocok apa pun = {} —
+// build tidak gagal kalau file-nya belum ada.
+const agenModules = import.meta.glob('./components/AgenTab.jsx', { eager: true })
+const AgenTab = agenModules['./components/AgenTab.jsx']?.default ?? null
+
+function AgenSoon({ state }) {
+  const unit = defaultUnit(state)
+  return (
+    <div className="space-y-4">
+      <h1 className="text-xl font-bold">Agen</h1>
+      <Card>
+        <p className="font-bold">Agen segera hadir</p>
+        <p className="mt-1 text-sm text-ink-soft">
+          Asisten chat sedang disiapkan — nanti kamu bisa ketik “Jual 4 {unit}” atau “Laba hari ini berapa?”
+          dan Agen mencatatnya langsung. Sementara itu, pakai tab Jualan, Produksi, dan Laba di bawah.
+        </p>
+      </Card>
+    </div>
+  )
+}
 
 const TABS = [
-  { id: 'beranda', label: 'Beranda' },
-  { id: 'produksi', label: 'Produksi' },
-  { id: 'jualan', label: 'Jualan' },
-  { id: 'stok', label: 'Stok' },
-  { id: 'laba', label: 'Laba' },
-  { id: 'agen', label: 'Agen' },
-  { id: 'pengaturan', label: 'Setelan' },
+  { id: 'beranda', label: 'Beranda', icon: 'M3 11.5 12 3l9 8.5M5 10v10h14V10' },
+  { id: 'produksi', label: 'Produksi', icon: 'M4 10h16M5 10a7 7 0 0 0 14 0M9 20h6M12 10v3' },
+  { id: 'jualan', label: 'Jualan', icon: 'M3 4h2l2.4 12.2a2 2 0 0 0 2 1.8h7.9a2 2 0 0 0 2-1.8L21 8H6M9 20a1.5 1.5 0 1 0 0-.01M17 20a1.5 1.5 0 1 0 0-.01' },
+  { id: 'stok', label: 'Stok', icon: 'M21 8 12 3 3 8v11a1 1 0 0 0 1 1h16a1 1 0 0 0 1-1V8ZM3 8l9 5 9-5M12 13v7' },
+  { id: 'laba', label: 'Laba', icon: 'M4 20V10M10 20V4M16 20v-8M22 20H2' },
+  { id: 'pengaturan', label: 'Pengaturan', icon: 'M12 15a3 3 0 1 0 0-6 3 3 0 0 0 0 6ZM19 12a7 7 0 0 0-.1-1.2l2-1.6-2-3.4-2.4 1a7 7 0 0 0-2-1.2L14 3h-4l-.5 2.6a7 7 0 0 0-2 1.2l-2.4-1-2 3.4 2 1.6A7 7 0 0 0 5 12c0 .4 0 .8.1 1.2l-2 1.6 2 3.4 2.4-1a7 7 0 0 0 2 1.2L10 21h4l.5-2.6a7 7 0 0 0 2-1.2l2.4 1 2-3.4-2-1.6c.1-.4.1-.8.1-1.2Z' },
+  { id: 'agen', label: 'Agen', icon: 'M21 12a8 8 0 0 1-8 8H4l2-3a8 8 0 1 1 15-5ZM8 11h.01M12 11h.01M16 11h.01' },
 ]
 
+function NavIcon({ d }) {
+  return (
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" className="h-6 w-6" aria-hidden="true">
+      <path d={d} />
+    </svg>
+  )
+}
+
+const ONBOARD_KEY = 'jualanku.v2.onboarded'
+
 export default function App() {
-  const [state, setState] = useState(loadState)
+  const [state, setStateRaw] = useState(() => loadState())
   const [tab, setTab] = useState('beranda')
-  const [toast, setToast] = useState('')
-
-  useEffect(() => { saveState(state) }, [state])
-
-  // MINOR-1: reset scroll ke atas setiap ganti tab — posisi scroll dari tab
-  // sebelumnya (mis. Pengaturan yang di-scroll) tidak boleh terbawa, supaya
-  // banner DATA DEMO di Beranda/Laba selalu terlihat penuh, tidak tertutup
-  // header lengket.
-  useEffect(() => { window.scrollTo(0, 0) }, [tab])
-
-  function flash(msg) {
-    setToast(msg)
-    window.setTimeout(() => setToast(''), 4000)
-  }
-
-  function addBatch(batch) {
-    // Kurangi stok bahan sesuai usage batch.
-    const ingredients = state.ingredients.map((ing) => {
-      const used = batch.usage.find((u) => u.ingredientId === ing.id)
-      return used ? { ...ing, stock: Math.max(0, Number(ing.stock) - Number(used.qty)) } : ing
-    })
-    setState({ ...state, ingredients, batches: [...state.batches, batch] })
-    flash('Batch tersimpan — stok bahan sudah berkurang.')
-    setTab('beranda')
-  }
-
-  function updateBatch(updated) {
-    setState({ ...state, batches: state.batches.map((b) => (b.id === updated.id ? updated : b)) })
-  }
-
-  // Hapus satu penjualan dari riwayat batch (salah ketik bisa dikoreksi):
-  // unit terjual berkurang sejumlah penjualan itu.
-  function deleteSale(batchId, saleIndex) {
-    const batch = state.batches.find((b) => b.id === batchId)
-    if (!batch || !Array.isArray(batch.sales)) return
-    const sale = batch.sales[saleIndex]
-    if (!sale) return
-    const sales = batch.sales.filter((_, i) => i !== saleIndex)
-    setState({
-      ...state,
-      batches: state.batches.map((b) => (b.id === batchId
-        ? { ...b, sales, unitsSold: Math.max(0, (Number(b.unitsSold) || 0) - (Number(sale.units) || 0)) }
-        : b)),
-    })
-    flash('Penjualan dihapus — unit terjual sudah dikurangi.')
-  }
-
-  // Hapus batch: hanya kalau belum ada yang terjual (kalau sudah laku,
-  // hapus dulu penjualannya di Jualan). Bahan yang dipakai dikembalikan
-  // ke stok karena batch ini dianggap tidak pernah dibuat.
-  function deleteBatch(batchId) {
-    const batch = state.batches.find((b) => b.id === batchId)
-    if (!batch) return
-    if ((Number(batch.unitsSold) || 0) > 0) {
-      flash('Batch ini sudah ada yang terjual — hapus dulu penjualannya di Jualan, baru batch bisa dihapus.')
-      return
+  // M5 — wizard pertama buka: tampil bila state kosong (belum ada batch)
+  // dan flag onboarded belum tersimpan. Setelah selesai → tab Jualan.
+  const [showOnboarding, setShowOnboarding] = useState(() => {
+    try {
+      return !localStorage.getItem(ONBOARD_KEY) && needsOnboarding(loadState())
+    } catch {
+      return false
     }
-    const ingredients = state.ingredients.map((ing) => {
-      const used = (batch.usage || []).find((u) => u.ingredientId === ing.id)
-      return used ? { ...ing, stock: Number(ing.stock) + Number(used.qty) } : ing
-    })
-    setState({ ...state, ingredients, batches: state.batches.filter((b) => b.id !== batchId) })
-    flash('Batch dihapus — bahan yang dipakai sudah dikembalikan ke stok.')
+  })
+
+  function finishOnboarding() {
+    try {
+      localStorage.setItem(ONBOARD_KEY, '1')
+    } catch {
+      // Penyimpanan penuh/diblokir — wizard tetap ditutup untuk sesi ini.
+    }
+    setShowOnboarding(false)
+    setTab('jualan')
   }
+
+  function update(next) {
+    setStateRaw(next)
+    saveState(next)
+  }
+
+  const business = getBusiness(state)
 
   return (
-    <div className="mx-auto min-h-screen w-full max-w-xl bg-bg pb-24">
-      <header className="sticky top-0 z-10 bg-primary px-4 py-3 text-white shadow">
-        <h1 className="text-lg font-bold leading-tight">JualanKu</h1>
-        <p className="text-xs text-amber-100">Produksi · Jualan · Stok · Laba · Agen — offline, data di HP</p>
+    <div className="mx-auto flex h-dvh w-full max-w-xl flex-col bg-cream">
+      {/* Header tipis: nama usaha (font tulisan tangan, hanya di logo) + badge offline. */}
+      <header className="shrink-0 border-b-2 border-line bg-cream px-4 pb-2 pt-3">
+        <div className="flex items-start justify-between gap-2">
+          <div>
+            <p className="font-hand text-2xl font-bold leading-tight text-ginger-deep">{business.name}</p>
+            <p className="text-xs font-bold text-ink-soft">{business.tagline}</p>
+          </div>
+          <span className="mt-1 shrink-0 rounded-full bg-leaf-soft px-2.5 py-1 text-[11px] font-bold text-leaf">
+            Tersimpan di HP
+          </span>
+        </div>
       </header>
 
-      {toast && (
-        <div className="mx-4 mt-3 rounded-xl bg-primary px-4 py-2 text-sm font-medium text-white shadow">
-          {toast}
-        </div>
-      )}
-
-      <main className="px-4 pt-4">
-        {tab === 'beranda' && <Home state={state} go={setTab} />}
-        {tab === 'produksi' && <Produce state={state} onSave={addBatch} go={setTab} />}
-        {tab === 'jualan' && <Sell state={state} go={setTab} onSave={(b) => { updateBatch(b); flash('Penjualan tercatat.') }} onDeleteSale={deleteSale} />}
-        {tab === 'stok' && <Stock state={state} onSave={(s) => { setState(s); flash('Stok tersimpan.') }} />}
-        {tab === 'laba' && <Profit state={state} go={setTab} onDeleteBatch={deleteBatch} />}
-        {tab === 'agen' && <Agent state={state} onSave={setState} go={setTab} />}
-        {tab === 'pengaturan' && <Settings state={state} onSave={(s) => { setState(s); flash('Pengaturan tersimpan.') }} />}
+      <main className="min-h-0 flex-1 overflow-y-auto px-4 py-4">
+        {showOnboarding ? (
+          <Onboarding state={state} onSave={update} onDone={finishOnboarding} />
+        ) : (
+          <>
+            {tab === 'beranda' && <Home state={state} go={setTab} />}
+            {tab === 'produksi' && <Produce state={state} onSave={update} go={setTab} />}
+            {tab === 'jualan' && <Sell state={state} onSave={update} go={setTab} />}
+            {tab === 'stok' && <Stock state={state} onSave={update} />}
+            {tab === 'laba' && <Profit state={state} onSave={update} />}
+            {tab === 'pengaturan' && <Settings state={state} onSave={update} />}
+            {tab === 'agen' && (AgenTab ? <AgenTab state={state} onSave={update} go={setTab} /> : <AgenSoon state={state} />)}
+          </>
+        )}
       </main>
 
-      <nav className="fixed bottom-0 left-1/2 z-10 w-full max-w-xl -translate-x-1/2 border-t border-border bg-surface shadow-[0_-2px_10px_rgba(59,42,26,0.08)]">
-        <div className="grid grid-cols-7">
-          {TABS.map((t) => (
-            <button key={t.id} onClick={() => setTab(t.id)} aria-current={tab === t.id ? 'page' : undefined}
-              className={`flex min-w-0 flex-col items-center justify-center gap-0 py-2 text-[10px] font-semibold leading-tight ${tab === t.id ? 'text-primary' : 'text-ink-soft'}`}>
-              <NavIcon id={t.id} />
-              <span className="min-w-0 max-w-full truncate px-0.5">{t.label}</span>
-              {tab === t.id && <span className="h-1 w-1 rounded-full bg-primary" aria-hidden="true" />}
-            </button>
-          ))}
-        </div>
+      {/* Navigasi bawah 7 tab — 1 ketukan ke mana pun. */}
+      <nav className="grid shrink-0 grid-cols-7 border-t-2 border-line bg-card pb-[env(safe-area-inset-bottom)]" aria-label="Navigasi utama">
+        {TABS.map((t) => (
+          <button
+            key={t.id}
+            type="button"
+            onClick={() => setTab(t.id)}
+            aria-current={tab === t.id ? 'page' : undefined}
+            className={`flex min-h-14 flex-col items-center justify-center gap-0.5 px-0.5 py-1.5 text-[10px] font-bold leading-none ${
+              tab === t.id ? 'text-ginger' : 'text-ink-soft'
+            }`}
+          >
+            <NavIcon d={t.icon} />
+            {t.label}
+          </button>
+        ))}
       </nav>
     </div>
   )

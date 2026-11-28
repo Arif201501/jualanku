@@ -1,194 +1,242 @@
-# JualanKu
+# JualanKu v2 — Aplikasi Jualan Universal
 
-Aplikasi jualan universal untuk warung kecil — catat produksi, jualan, stok
-bahan, dan laba harian. Produk default: kembang tahu. Statis, offline, data
-tersimpan lokal di perangkat (localStorage), bisa di-install sebagai PWA.
+Aplikasi jualan universal untuk usaha apa saja: produksi, jualan, stok,
+laba, pengaturan — plus slot tab Agen (diisi Builder 2). React 19 + Vite +
+Tailwind, statis, offline-first, data lokal (`localStorage`, kunci
+`jualanku.v2`). Bahasa Indonesia, mobile-first (390×844), tanpa login,
+tanpa server.
 
-**Live:** https://arif201501.github.io/jualanku/
+Preset default = **Kembang Tahu Linlin** (usaha bos) — tapi SEMUA bisa
+diubah di Pengaturan: nama usaha, tagline, nomor WA, produk + resepnya,
+dan bahan. Preset tinggal sebagai data di `src/lib/data.js`, bukan
+logika — logika di `src/lib` + `src/components` tidak meng-hardcode nama
+produk/bahan apa pun.
 
-## Fitur
-
-- **Beranda** — ringkasan hari ini: produksi, terjual, laba
-- **Produksi** — catat batch produksi (modal, hasil, tanggal) — per batch utuh
-- **Jualan** — catat penjualan harian + edit/hapus penjualan per batch
-- **Stok** — stok bahan baku dengan pengingat restock
-- **Laba** — laporan laba per hari / 7 hari terakhir + daftar semua batch + ekspor JSON & CSV
-- **Agen** — chat pencatatan: ketik "Jual 4 cup" / "Beli kedelai 1 kg 25 ribu" / "Laba hari ini berapa?" — parser deterministik offline, tanpa API key
-- **Setelan** — ganti produk, Mode AI Live (opsional, key sendiri), muat data demo, hapus semua data
-- **Offline / PWA** — service worker + manifest + screenshot Rich Install UI, bisa di-install di HP
-
-## Produk default: Kembang Tahu (resep jualan 10 cup)
-
-Satu batch = 250 g kedelai → ~2 L susu kedelai → **10 cup @300 ml**
-(per cup = 200 ml tahu + 100 ml kuah jahe). Harga jual **Rp5.000/cup**.
-Bos membeli **kedelai** dan membuat susu kedelai sendiri — tidak ada bahan
-"Susu" di aplikasi ini.
-
-### Harga beli per satuan (diturunkan dari tabel modal resep 10-cup)
-
-| Bahan | Takaran/batch | Harga beli | Asal hitung |
-|---|---|---|---|
-| Kedelai | 250 g | Rp24,4/g | Rp6.100 / 250 g |
-| GDL | 4 g | Rp350/g | 50 g Rp17.500 → Rp350/g |
-| Maizena | 3 sdm | Rp167/sdm | ~Rp500 / 3 sdm (dibulatkan) |
-| Gula merah | 150 g | Rp25/g | Rp3.700 / 150 g ≈ Rp24,7/g, dibulatkan |
-| Gula pasir | 5 sdm | Rp260/sdm | Rp1.300 / 5 sdm |
-| Jahe | 150 g | Rp28/g | Rp4.200 / 150 g |
-| Daun pandan | 2 lembar | Rp250/lembar | bagian dari "pandan + gas Rp2.500" |
-| Gas | 1 batch | Rp2.000/batch | sisa "pandan + gas Rp2.500" (Rp500 pandan + Rp2.000 gas) |
-| Cup PP 300 ml | 10 cup | Rp500/cup | Rp5.000 / 10 cup |
-
-Satuan mengikuti resep (sdm untuk maizena/gula pasir, gram untuk kedelai/GDL/
-gula merah/jahe, lembar untuk pandan, cup untuk kemasan); gas dihitung per
-batch karena bukan bahan yang ditimbang. Air tidak distok.
-
-### Modal, hasil, laba per batch 10 cup (hitung tangan)
-
-Modal = 6.100 + 1.400 + 501 + 3.750 + 1.300 + 4.200 + 500 + 2.000 + 5.000
-= **Rp24.751**. Hasil = 10 × Rp5.000 = **Rp50.000**.
-Laba = **Rp25.249/batch** (kalau laku semua). Stok awal bawaan cukup untuk
-4 batch (40 cup).
-
-### Teknik (ringkas — teks lengkap ada di aplikasi, tab Produksi)
-
-Rendam kedelai 6–8 jam → blender 2 batch (125 g + 1.200 ml air) → saring →
-rebus api kecil sambil diaduk sampai mendidih, buang buih → matikan api,
-tunggu **1–2 menit** sampai tidak mendidih lagi (~85°C); **JANGAN tunggu
-10 menit** (di bawah 70°C GDL tidak bekerja) → larutkan GDL + maizena dulu →
-tuang larutan GDL ke dasar mangkok besar, tuang susu dari 30–40 cm →
-**JANGAN diaduk/digoyang**, diamkan 30 menit → kuah direbus, disaring,
-sajikan 200 ml tahu + 100 ml kuah per cup.
-
-## Tampilan: simple tapi fitur lengkap
-
-Satu layar = satu tugas. Kata-kata polos Bahasa Indonesia sehari-hari
-(tanpa jargon; "batas beli lagi" bukan "stok minimum"). Angka uang satu-satu:
-tiap kartu/baris menampilkan satu angka uang — modal di Produksi, hasil di
-Jualan, laba di Beranda/Laba; baris batch hanya menampilkan laba (sisa uang).
-Layar kosong selalu memberi tahu langkah berikutnya + tombol ke tempat
-mencatat (mis. Beranda kosong: "Belum ada batch — mulai dari Produksi").
-Pengaturan lanjutan (edit produk/resep, data demo, hapus data) hanya ada di
-Pengaturan. Yang dilipat tapi tetap ada: daftar bahan di Produksi dan panduan
-cara membuat (ketuk untuk membuka). Tidak ada fitur yang dibuang.
-
-## Data awal & data demo
-
-- **State awal KOSONG**: pertama dibuka, aplikasi tidak punya batch dan tidak
-  punya penjualan — laba Rp0 di semua tempat sampai bos mencatat produksi dan
-  penjualan beneran.
-- **Data demo** hanya dimuat lewat tombol **"Muat data demo"** di Setelan
-  (2 batch 10 cup: kemarin laku 10, 2 hari lalu laku 6; laba 7 hari Rp40.398,
-  hasil Rp80.000, 16 unit). Selama data demo aktif, Beranda dan Laba
-  menampilkan penanda **"DATA DEMO"** supaya tidak disangka penjualan beneran.
-  "Hapus semua data (kembali kosong)" mengembalikan aplikasi ke state awal
-  yang kosong (laba Rp0).
-- Perangkat yang masih menyimpan state lama v1.0 (bahan "Susu", harga lama
-  yang salah) otomatis dimigrasi ke state awal yang kosong saat dibuka.
-
-## Snapshot modal & tanggal penjualan (perbaikan KRITIS review ronde 2, 28 Nov 2026)
-
-- **Modal batch di-snapshot saat produksi.** Tiap baris bahan di batch
-  menyimpan `buyPrice` saat batch itu dibuat (`Produce.jsx` →
-  `snapshotUsage()` di `calc.js`; `batchCost()` memakai snapshot itu).
-  Edit harga beli di Stok atau hapus bahan sesudahnya TIDAK mengubah modal
-  atau laba batch yang sudah ada. Harga beli live hanya dipakai sebagai
-  fallback untuk batch lama yang belum punya snapshot.
-- **Setiap penjualan punya tanggal.** `Sell.jsx` mencatat
-  `{units, price, date}` dengan tanggal hari pencatatan. Laba, hasil, dan
-  unit terjual harian (Beranda, Laba, grafik 7 hari, rincian per hari)
-  dihitung dari **tanggal penjualan**, bukan tanggal batch dibuat — batch
-  dibuat kemarin yang laku hari ini masuk ke "hari ini". Modal harian =
-  modal per unit terjual (modal batch snapshot ÷ unit dibuat) × unit terjual
-  hari itu; batch yang dibuat tapi belum terjual tidak membebani laba hari
-  itu. Laba per batch seumur hidup (`batchProfit` = hasil − modal penuh)
-  tidak berubah.
-- **Migrasi data lama** (`migrateState()` di `store.js`, jalan otomatis di
-  `loadState()`, idempotent): batch lama tanpa snapshot diisi `buyPrice`
-  dari harga beli bahan **saat migrasi**; penjualan lama tanpa `date`
-  memakai tanggal batch-nya. Batas yang diketahui: kalau bahannya sudah
-  dihapus dari Stok sebelum migrasi, harganya tidak bisa diketahui lagi
-  sehingga snapshot komponen itu = Rp0 — batch yang dibuat sesudah
-  perbaikan ini tidak kena batas ini karena snapshot ditulis saat produksi.
-
-## Yang baru di v2.0.0 (28 Nov 2026)
-
-- **Tab Agen (ke-7)** — chat pencatatan Bahasa Indonesia sehari-hari.
-  Parser deterministik + offline (`src/lib/agent.js`): intent enum tertutup
-  (jual, beli, produksi, stok, tanya, unknown) + skor confidence. Confidence
-  < 0,7 → tanya klarifikasi sekali (tanpa mencatat apa pun), sesudah itu
-  fallback "aku belum paham" + contoh. Tidak pernah menebak nama barang:
-  "gula" saja → ditanya gula merah atau gula pasir. Kenali angka terbilang
-  ("empat puluh dua ribu" = Rp42.000), "1,5 kg", "25 ribu". Perintah mencatat
-  menulis ke store yang sama dengan tab lain; pertanyaan dijawab dari data
-  nyata. Riwayat chat tersimpan lokal (di state yang sama, key `jualanku.v1`).
-- **Mode AI Live (opsional, BYO-key)** — di Setelan, bos menempel key gratisnya
-  sendiri (OpenRouter / Gemini). Key hanya di `localStorage` HP bos
-  (`jualanku.llm`) — tidak pernah masuk repo/bundle/kode. Tanpa key, chat
-  tetap jalan penuh offline. LLM hanya dipakai kalau parser tidak paham, dan
-  hanya boleh menjawab dari ringkasan angka nyata. Pola meniru WarungKu AI
-  (`parser.js` + `engine.js` + `llm.js`) — hanya polanya, tanpa data demo
-  WarungKu. Ada tombol "Tes koneksi" + "Coba lagi" kalau gagal.
-- **Produksi per batch utuh** — tidak ada lagi skala linear mentah (1 cup →
-  GDL 0,4 g, gas 0,1 batch). Produksi dihitung per batch penuh (10 cup):
-  gas 1 per batch, GDL 4 g per batch. "Produksi 5 cup" ditolak dengan pesan
-  polos + saran batch terdekat. Takaran manual divalidasi: gas harus bilangan
-  bulat, GDL minimal 1 g, tidak ada yang negatif.
-- **Angka negatif ditolak di semua input** (`nonNeg()` di `calc.js` + clamp
-  di komponen `Num`): stok/harga/takaran tidak pernah minus.
-- **Edit/hapus penjualan + hapus batch** — riwayat penjualan per batch di
-  Jualan (edit jumlah/harga, hapus dengan konfirmasi); hapus batch di Laba
-  (hanya kalau belum ada yang terjual — bahannya dikembalikan ke stok).
-- **Tombol demo jujur** — "Reset data demo" yang menyesatkan (isinya sama
-  dengan "Muat data demo") dihapus; tersisa "Muat data demo" (ganti data
-  dengan contoh) dan "Hapus semua data (kembali kosong)".
-- **Service worker v2 (non-atomik)** — shell kritis tetap `addAll`; screenshot
-  PWA di-cache satu per satu dengan `.catch` + log, jadi satu aset gagal
-  tidak mematikan offline. `CACHE_VERSION` naik ke `jualanku-v2`.
-- **CSV jujur** — bagian batch hanya berisi total (hasil/modal/laba), tanpa
-  kolom harga per unit yang menyesatkan; harga per penjualan ada di bagian
-  tersendiri, satu baris per penjualan.
-- **Manifest Rich Install UI** — 3 screenshot asli aplikasi (2 narrow
-  780×1688 + 1 wide 1280×720) + `description`.
-- **Desain (standar riset Keenable Q5)** — tombol min 48×48 px (aksi utama
-  56 px), angka uang kontras target WCAG AAA 7:1 (warna `primary-deep` /
-  `money-good` / `money-bad`), body tidak di bawah 12 px, loading skeleton
-  saat AI Live menjawab, error spesifik + tombol "Coba lagi", empty state
-  menjelaskan langkah berikutnya + satu CTA. Label tab ke-7 "Setelan"
-  (judul halaman tetap "Pengaturan") supaya 7 tab muat di layar HP 390 px.
-- **Pengujian** — 59 unit test (`npm test`, termasuk 29 test parser agen)
-  + 64 cek E2E di viewport HP 390×844 (Chromium headless): chat, produksi,
-  jualan, stok, laba, setelan, reload offline, PWA — semua lolos.
-
-Catatan riset (tidak mengubah angka terkunci): Panel Harga Bapanas terbaru
-masih Rp12.073/kg untuk kedelai (28 Nov 2026) — aplikasi TETAP memakai
-Rp24.400/kg dari tabel resep bos sampai bos mengonfirmasi. Standar GDL umum
-2,5–3,5 g/L; resep bos 2 g/L adalah varian lembut untuk kembang tahu —
-catatan ini ditambahkan di panduan teknik.
-
-## Teknologi
-
-React 19 + Vite + Tailwind CSS 4. Tanpa backend, tanpa akun.
-
-## Menjalankan
+## Cara jalan
 
 ```bash
 npm install
-npm run dev        # dev server
-npm test           # 59 test (node --test)
-npm run build      # build produksi ke dist/ (+ isi precache SW)
-npm run preview    # pratinjau build produksi
-npm run scan-secrets  # pindai pola kredensial di source + bundle dist/
+npm run dev      # http://localhost:5173
+npm run build    # build produksi -> dist/
+npm run preview  # sajikan hasil build
 ```
 
-## Deploy
+Node 24 + npm. Tidak ada dependensi baru di luar React/Vite/Tailwind
+(keputusan koordinator — jangan tambah tanpa izin).
 
-GitHub Pages (project site). `vite.config.js` memakai `base: '/jualanku/'`
-dan manifest / service worker memakai path `/jualanku/...` — jangan diubah
-ke path absolut root (`/`) karena akan rusak di sub-path Pages.
+## Fakta terkunci (berlaku untuk PRESET DEFAULT, bukan konstanta kode)
 
-Deploy: build lalu push isi `dist/` ke branch `gh-pages`
-(sama seperti repo WarungKu AI).
+- Merek **Kembang Tahu Linlin**, tagline **“Lembut, Manis, Hangat — Bikin Nagih”**,
+  harga jual **Rp5.000/cup**, pesan via WA **0882 0038 8730**.
+- Resep 10 cup, 9 bahan, **TANPA “Susu”**: Kedelai 250 g, GDL 4 g, Maizena 3 sdm,
+  Gula merah 150 g, Gula pasir 5 sdm, Jahe 150 g, Daun pandan 2 lembar,
+  Gas 1 batch, Cup PP 300 ml ×10. Kedelai Rp24.400/kg.
+- Modal batch 10 cup = **Rp24.751**
+  (6.100+1.400+501+3.750+1.300+4.200+500+2.000+5.000).
+- Teknik: rendam 6–8 jam, blender, saring, rebus, tuang **1–2 menit setelah
+  mendidih (~85 °C, JANGAN 10 menit)**, diamkan 30 menit, per cup 200 ml tahu
+  + 100 ml kuah.
+- State default **KOSONG** (laba Rp0). Demo hanya lewat tombol “Muat data demo”
+  di Pengaturan + banner **DATA DEMO** di Beranda + Laba.
+- Modal batch di-**SNAPSHOT** saat produksi (edit harga/hapus bahan tidak
+  mengubah batch lama). Penjualan mencatat **TANGGAL** (laba harian dari
+  tanggal jual). “Laba hari ini” tidak negatif hanya karena batch belum laku —
+  modal yang belum kembali tampil terpisah. Rupiah minus: **“−Rp4.751”**.
 
-## Lisensi
+## Fitur per tab (7 tab, 1 ketukan di nav bawah)
 
-MIT — lihat [LICENSE](LICENSE).
+1. **Beranda** — unit siap jual (angka terbesar), 3 angka hari ini, ringkasan
+   laba berbahasa awam (“Hari ini untung Rp… dari … cup”, B1), jalan pintas
+   alur harian Produksi → Jualan → Laba, peringatan stok menipis, pengingat
+   tutup hari bila hari ini belum tutup hari (B5), batch
+   terakhir + “Modal kembali RpX dari RpY”. Saat pertama buka (state kosong)
+   tampil wizard 3 langkah: nama usaha → produk → mulai jualan (W6/M5).
+2. **Produksi** — pilih produk (bila > 1 produk), batch utuh (ukuran batch
+   dari produk; bahan per batch selalu utuh, bahan dengan langkahTimbang
+   harus kelipatan langkahnya), takaran bisa diubah (divalidasi; peringatan
+   timbang tampil sebagai WARNING, bukan error keras), modal batch + hasil
+   kalau laku semua, peringatan “modal tidak lengkap”, panduan teknik produk.
+   Produk dengan toggle “potong stok saat jualan” (W3) tidak mengurangi stok
+   bahan saat produksi — stok dipotong tiap penjualan.
+3. **Jualan** — satu layar: cari → tambah → bayar. Tombol “+1 {satuan} — {harga}”
+   (1 ketukan per pembeli), stepper −/+ per baris, bar keranjang menempel
+   (total selalu terlihat), Tunai/Transfer, uang diterima + kembalian otomatis,
+   Bon, edit/hapus penjualan hari ini, panel struk muncul OTOMATIS setelah
+   bayar + **Kirim struk via WA** (otomatis dibuka bila pengaturan “Buka WA
+   otomatis setelah jualan” NYALA, default) + **Bagikan struk (gambar PNG)**
+   via share sheet + **Cetak struk** (mode cetak) + Simpan struk.
+   Struk memakai template yang bisa diedit di Pengaturan (B3).
+4. **Stok** — beli bahan (jumlah + total uang → harga beli/satuan diperbarui),
+   edit stok/batas/harga/kelipatan timbang, tambah/hapus bahan (satuan bebas,
+   default `'unit'`); hapus bahan ditolak bila masih dipakai resep.
+   Angka negatif DITOLAK saat simpan (bukan di-clamp). Bagian “Produk
+   jual-langsung” untuk membeli stok produk tanpa resep (M4).
+5. **Laba** — tab periode Hari/Minggu/Bulan; 3 angka **Omzet / Modal / Laba** +
+   rumus “Omzet − Modal = Laba”; **Laba/unit + HPP/unit**; peringatan bila
+   HPP/unit ≥ ambang produk (default 70% harga jual, kritis 80%; ambang bisa
+   diatur per produk di Pengaturan, B4); laba dirinci per produk; **produk
+   paling untung + “Minggu ini vs minggu lalu”** (omzet/laba, naik/turun Rp + %,
+   B2); grafik batang harian (label “7/14 hari terakhir”);
+   “Modal kembali RpX dari RpY” (hanya unit terjual DI DALAM periode);
+   **Daftar Bon** (belum dibayar, tidak masuk omzet/laba; jatuh tempo bisa
+   diubah, tombol “Tandai lunas” + “Ingatkan via WA”); Tutup hari (cocokkan
+   uang laci + **Simpan tutup hari** ke riwayat + bandingkan kemarin vs hari
+   ini, W1/M1); daftar “Semua batch” (hapus batch ditolak bila sudah ada
+   penjualan; peringatan “modal tidak lengkap”); ekspor CSV.
+   Kata “Rugi” hanya bila hasil batch < modal penuh batch.
+6. **Pengaturan** — editor profil usaha (nama/tagline/WA + **template struk WA**
+   + **buka WA otomatis setelah jualan**), editor produk
+   (nama/satuan/harga/resep/teknik + mode skala perBatch/perUnit +
+   kelipatan timbang per baris resep + **toggle potong stok saat jualan (W3)**
+   + **ambang margin per produk (B4)** + stok/harga beli untuk produk tanpa
+   resep), chat WA, ekspor JSON/CSV, **impor JSON** (validasi + konfirmasi
+   menimpa, W5/M2), tombol “Kembalikan ke preset Kembang Tahu Linlin”
+   (menimpa semua data, dengan konfirmasi), **satu** tombol demo
+   (“menimpa semua data”), tombol “Kembali ke data kosong” yang hanya aktif
+   saat mode demo.
+7. **Agen** — asisten chat offline (parser + template): perintah jual/beli/
+   produksi dengan konfirmasi, ringkasan harian berbahasa awam (B1),
+   pengingat stok menipis + pengingat tutup hari (B5), mode AI Live opsional
+   (key sendiri) + slot model offline eksperimen (Qwen2.5-0.5B, belum teruji
+   di HP nyata — lihat `src/agent/model.js`).
+
+## Store API (untuk Builder 2 — tab Agen)
+
+`src/lib/store.js` — semua fungsi murni (`{ state, error, ... }`, state lama
+tidak pernah diubah). Jangan utak-atik struktur state langsung.
+**Universal:** nama usaha/produk/bahan dibaca dari state
+(`state.business`, `state.products[]`, `state.ingredients[]`) — parser
+generik memakai fungsi-fungsi ini, bukan konstanta nama.
+
+```js
+import {
+  loadState, saveState, loadDemo, loadPreset, clearAll, // penyimpanan
+  recordSale, recordPurchase, recordBatch,            // tulis
+  getStock, getIngredient, getTodayProfit, getTodayRevenue,
+  getTodayUnits, getTodayCost, getTodayHppPerCup, getTodayHppPerUnit,
+  getTodayProfitPerCup, getTodayProfitPerUnit, getTodayBon,
+  getReadyCups, getReadyUnits, getLowStock, getBusinessProfile,
+  editSale, deleteSale, deleteBatch,                  // koreksi
+  saveIngredient, saveProduct, saveBusiness, deleteProduct,
+  setIngredientStock, buildReceiptText,
+  exportCsv, exportJson, download,
+} from './lib/store.js'
+```
+
+- `recordSale(state, { units, price?, batchId?, productId?, date?, bon? })` —
+  PRIMITIF SATU BATCH: menolak bila jumlah melebihi sisa satu batch
+  (batas disengaja, ditegaskan test). Untuk lintas batch pakai
+  `recordSaleFifo(state, { productId, units, price?, total?, date?, bon? })`
+  (atomik: gagal tanpa mencatat bila total siap jual tidak cukup; dipakai
+  UI Jualan + Agen). `total` (opsional): total uang yang disebut pengguna —
+  tercatat persis (“Jual 3 cup 10 ribu” → Rp10.000, bukan Rp9.999).
+- `recordSale`/`recordSaleFifo` mode W3: bila produk mengaktifkan
+  `potongStokSaatJualan`, produksi TIDAK memotong stok bahan; tiap
+  penjualan memotong stok bahan sebesar resep per unit
+  (`calc.usagePerUnit`) dan DITOLAK bila ada bahan yang tidak cukup.
+  Hapus/edit penjualan di mode W3 mengembalikan/menyesuaikan stok bahan;
+  hapus batch mode W3 tidak mengembalikan stok (tidak pernah dipotong).
+  Default MATI = perilaku lama (potong saat produksi).
+- `recordPurchase(state, ingredientId, qtyDalamSatuan, totalUang?)` — tambah
+  stok; kalau ada uang, harga beli/satuan diperbarui.
+- `recordBatch(state, productId, jumlahBatch, usageOverride?)` — batch utuh;
+  `productId` boleh null → produk default (produk pertama). Mengembalikan
+  `warnings` (peringatan timbang) — tampilkan di UI Produksi.
+- `saveBusiness(state, { name, tagline, waDisplay, waIntl, receiptTemplate?,
+  autoWaAfterSale? })` — ubah profil usaha (disimpan di `state.business`;
+  alias lama `saveProfile` tetap ada). `receiptTemplate` kosong = template
+  bawaan (B3); `autoWaAfterSale` default true (W7).
+- `saveProduct(state, p)` — simpan produk; menolak angka negatif; menyimpan
+  `potongStokSaatJualan` (W3), `warnHppPct`/`critHppPct` (B4, null = default
+  70%/80%), serta `stock`/`buyPrice` untuk produk tanpa resep (resale).
+- `buyProduct(state, productId, qty, money?)` / `buyResaleProduct` (fasad) —
+  beli stok produk jual-langsung (M4). Produk tanpa resep dijual dari
+  `state.directSales` (laba = harga jual − buyPrice saat penjualan).
+- Bon: `recordSale(..., { bon: true })` — penjualan bon TIDAK masuk
+  laba/omzet sampai dilunasi; `markBonPaid`/`markDirectBonPaid` (masuk
+  laba/omzet pada tanggal pelunasan `paidDate`); bon mendapat `dueDate`
+  default +7 hari (bisa diubah: `updateBonDueDate`); daftar bon:
+  `getBonList(state)` / `calc.bonList(state)`. Omzet/laba harian dihitung
+  dari penjualan yang SUDAH dibayar saja (`calc.salesOnDate`, paid-only).
+- Tutup hari (W1/M1): `closeDay(state, { cash, date? })` → simpan
+  `{ date, cashCounted, cashExpected, diff, revenue, profit }` ke
+  `state.dayCloses` (menimpa tanggal sama). Riwayat tampil di Laba.
+- Impor JSON (W5/M2): `importJson(text)` — validasi bentuk state JualanKu
+  v2, normalisasi, TIDAK menulis localStorage (pemanggil menyimpan sesudah
+  konfirmasi). `exportJson(state)` pasangannya.
+- `loadPreset()` — kembalikan preset awal (MENIMPA semua data, seperti loadDemo).
+- `buildReceiptText(state, batchId, saleIndex?)` — teks struk (nama usaha +
+  produk dari state, memakai template struk B3 — tanpa watermark aplikasi).
+- Bentuk state: `{ demo, chat, business{name, tagline, waDisplay, waIntl,
+  receiptTemplate?, autoWaAfterSale?},
+  products[], ingredients[], batches[], directSales[], dayCloses[] }`;
+  produk: `{ id, name, unit, price, batchSize, technique,
+  recipe[{ ingredientId, qty, mode: 'perBatch'|'perUnit', langkahTimbang? }],
+  potongStokSaatJualan?, warnHppPct?, critHppPct?, stock?, buyPrice? }`;
+  bahan: `{ id, name, unit, stock, minStock, buyPrice, langkahTimbang? }`
+  (`langkahTimbang` = kelipatan timbang minimal, default 1);
+  batch: `{ id, productId, date, usage[{ ingredientId, qty, buyPrice }],
+  unitsMade, unitsSold, price, sales[{ units, price, total?, date, bon?,
+  dueDate?, paidDate?, createdAt? }] }`.
+  Penjualan baru membawa `createdAt` (timestamp) — `findLastSale` Agen
+  membandingkan (tanggal, createdAt, indeks batch, indeks penjualan).
+- Skala resep (`calc.scaleRecipe`): baris `perBatch` dikali jumlah batch,
+  baris `perUnit` dikali jumlah unit jadi. Peringatan margin
+  (`calc.hppWarning(hppPerUnit, hargaJual, warnPct?, critPct?)`) berbasis
+  rasio: HPP/unit ≥ 70% harga jual (kritis ≥ 80%) — atau ambang per produk
+  (B4). Pembulatan disatukan: modal dibulatkan dulu, baru
+  laba = omzet − modal bulat (`rangeSummary` = jumlah `summaryByProduct`).
+- Fallback tanggal jual legacy (R-E): batch lama tanpa ledger `sales` tapi
+  `unitsSold > 0` memakai `b.date` sebagai perkiraan tanggal jual di
+  `salesOnDate` — hanya untuk data lama; batch baru selalu punya ledger.
+- Slot Agen: cukup buat `src/components/AgenTab.jsx` dengan **default export**
+  komponen React `( { state, onSave, go } )` — `App.jsx` membacanya lewat
+  `import.meta.glob` (tidak perlu edit `App.jsx`).
+- Catatan: penjualan bisa membawa `bon: true` (belum dibayar) — hitung
+  terpisah di Laba (`getTodayBon`).
+- Model offline (revisi 28 Nov 2026 22:40 WIB — HP bos Infinix NOTE 50 Pro,
+  8 GB, Android 16): model default eksperimen **Qwen2.5-0.5B-Instruct**
+  via WebLLM (~360 MB, VRAM 945 MB); Qwen2.5-1.5B opsi upgrade; SmolLM2-360M
+  cadangan paling ringan. Slot tetap “belum teruji di HP nyata” (kriteria
+  lolos T4/T6/T7 di `src/agent/model.js`); pagar kemampuan WebGPU +
+  shader-f16 + RAM ≥ 4 GB. JANGAN klaim jalan sebelum tes mode pesawat.
+
+## Desain (keputusan koordinator 28 Nov 2026)
+
+- Material 3 Expressive + palet hangat, aturan 60-30-10: cream 60%
+  (`#FFF7E8`), mocha 30% (`#3A2314` teks, `#B07A3B`), oranye aksen 10%
+  (`#B45309` tombol aksi — kontras putih ≥ 4,5:1; `#D96C2C` hanya elemen
+  non-teks). Kartu radius 20, tombol utama pil 56 px lebar penuh, permukaan
+  tonal (tanpa bayangan tebal). Font tulisan tangan **hanya untuk logo**.
+- Satu warna = satu arti: amber = aksi, hijau = laba, merah = habis/rugi.
+- Target sentuh min 48 px; tombol transaksi 54–56 px; aksi checkout di 45%
+  bawah layar (bar bayar menempel); label selalu terlihat (bukan cuma
+  placeholder); stepper +/− + `inputMode="numeric"`; pesan error berbahasa
+  manusia (“Jumlah belum diisi — ketuk + untuk menambah cup.”).
+- Dihindari: gesture tersembunyi, voice UI sebagai jalur utama,
+  glassmorphism/neumorphism/neon/AR, dark mode (belum — lihat keterbatasan).
+
+## Pembagian kerja (jangan tabrakan)
+
+- **Programer 1 + Builder 1 (saya):** semua file kecuali di bawah ini.
+- **Builder 2:** hanya `src/agent/*` + `src/components/AgenTab.jsx`.
+- **Programer 2:** hanya `tests/*`, `public/sw.js`, `public/manifest.webmanifest`,
+  `scripts/scan-secrets*`, dan konfigurasi PWA di vite config.
+- `package.json` **sudah punya** script `test` / `scan-secrets` / `postbuild`
+  (ditambahkan Programer 2 saat membangun tes + PWA — lihat `package.json`).
+- `src/main.jsx` **sudah mendaftarkan** service worker saat PROD
+  (`main.jsx:11`) — ditambahkan Programer 2 saat `sw.js` ada.
+- Ikon PWA sudah disediakan: `public/icons/icon-192.png`, `icon-512.png`
+  (+ `public/favicon.svg`) — manifest bisa langsung merujuknya.
+
+## Keterbatasan yang diketahui
+
+- **Tanpa dark mode.** Tren menyarankan, tapi bukan 1 dari 10 keputusan
+  mengikat — ditunda supaya tidak mengorbankan kontras/ketelitian.
+- Yang diparkir ke backlog (alasan di `BACKLOG.md`): PPN per produk (B6),
+  ekspor PDF laporan (B7), QRIS / cloud sync / multi-outlet / CRM-loyalty /
+  akuntansi penuh / cetak thermal (N1–N6, “nanti saja” — bos 28 Nov 23:07 WIB).
+- Verifikasi builder (bukan pengganti QC Programer 2): 209 cek (tests/ +
+  parser Agen) lolos, build bersih, secret scan bersih — lihat laporan
+  akhir ke koordinator untuk hash build + hasil smoke.
+  Hash build: lihat laporan akhir ke koordinator.

@@ -1,62 +1,84 @@
 @import "tailwindcss";
 
-/* ── JualanKu — token desain "Hangat Warung" (dari desainer, pwa/index.css) ──
-   Didaftarkan ke @theme Tailwind v4 → kelas bg-bg, text-ink, bg-primary,
-   border-border, bg-leaf-soft, text-warn, dst. langsung tersedia. */
+/* ── JualanKu v2 — token visual ──────────────────────────────────────
+ * Identitas: kembang tahu hangat. Bukan template SaaS: dasarnya krem
+ * susu kedelai (#fff7e8), tintanya cokelat tua pekat (#3a2314, kontras
+ * AAA di atas krem), aksennya amber jahe (#b45309) + merah gula merah
+ * (#9a3412). Hijau daun pandan hanya untuk angka laba. Satu elemen
+ * yang jadi ciri: kartu "mangkuk" Beranda — sudut sangat bulat, garis
+ * tepi cokelat 2px, uap tiga titik di atasnya.
+ * Tipografi: serif sistem (Georgia) untuk nama merek + angka besar,
+ * sans sistem untuk isi. Tanpa webfont — aplikasi harus jalan offline.
+ * Target sentuh: semua tombol/interaktif min 48px.
+ */
 @theme {
-  --font-sans: system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
-
-  --color-bg: #fff8ec;
-  --color-surface: #ffffff;
-  --color-surface-warm: #fffbf2;
-  --color-ink: #3b2a1a;
-  --color-ink-soft: #6b543a;
-  --color-primary: #b45309;
-  --color-primary-hover: #92400e;
-  /* Angka uang harus tetap tajam dibaca (target kontras WCAG AAA 7:1):
-     primary-deep #7c2d12 = putih di atasnya ~9,4:1; money-good #1b5e20
-     ~7,9:1 dan money-bad #8c1d18 ~9,1:1 di atas putih. Jangan pakai
-     --color-primary / --color-leaf / --color-danger untuk angka uang. */
-  --color-primary-deep: #7c2d12;
-  --color-money-good: #1b5e20;
-  --color-money-bad: #8c1d18;
-  --color-accent: #e8890c;
-  --color-accent-soft: #f5b041;
-  --color-leaf: #2e7d32;
-  --color-leaf-soft: #e8f5e9;
-  --color-danger: #c62828;
-  --color-danger-hover: #a52727;
-  --color-danger-soft: #fdecea;
-  --color-warn: #92400e;
-  --color-warn-soft: #fff3e0;
-  --color-border: #e9d5b4;
-
-  --radius-sm: 8px;
-  --radius-md: 12px;
-  --radius-lg: 16px;
-  --radius-xl: 24px;
-  --shadow-card: 0 2px 8px rgba(59, 42, 26, 0.08);
+  --color-cream: #fff7e8;
+  --color-cream-deep: #fdeecd;
+  --color-ink: #3a2314;
+  --color-ink-soft: #6b4a2f;
+  --color-ginger: #b45309;
+  --color-ginger-deep: #7c2d12;
+  --color-sugar: #9a3412;
+  --color-leaf: #3f6212;
+  --color-leaf-soft: #ecfccb;
+  /* Aksen oranye M3 (10%): untuk elemen non-teks (ikon, batang grafik).
+   * Teks/tombol aksi memakai --color-ginger (#b45309) supaya kontras
+   * putih ≥ 4,5:1 tetap terjaga. */
+  --color-accent: #d96c2c;
+  --color-danger: #b91c1c;
+  --color-danger-soft: #fee2e2;
+  --color-line: #e7d3b3;
+  --color-card: #fffdf7;
+  --font-display: Georgia, "Iowan Old Style", "Times New Roman", serif;
+  /* Font tulisan tangan HANYA untuk logo/nama merek (keputusan 8). */
+  --font-hand: "Segoe Script", "Brush Script MT", "Comic Sans MS", cursive;
+  --font-body: ui-sans-system, -apple-system, "Segoe UI", Roboto, sans-serif;
 }
 
 html {
-  scroll-behavior: smooth;
-  -webkit-text-size-adjust: 100%;
+  background: var(--color-cream);
 }
 
 body {
-  margin: 0;
-  background: var(--color-bg);
+  font-family: var(--font-body);
   color: var(--color-ink);
-  font-family: var(--font-sans);
-  font-size: 16px;
-  line-height: 1.5;
+  background: var(--color-cream);
+  -webkit-tap-highlight-color: transparent;
 }
 
-input, select, textarea { font-size: 16px; }
-
-/* Angka uang: digit tabular supaya tidak "berjoget" saat berubah */
+/* Angka uang selalu tabular supaya kolom rata. */
 .money {
   font-variant-numeric: tabular-nums;
-  font-weight: 800;
-  line-height: 1.2;
+  font-feature-settings: "tnum";
+}
+
+.brand {
+  font-family: var(--font-display);
+  letter-spacing: 0.01em;
+}
+
+/* Fokus keyboard yang selalu kelihatan (bukan outline samar bawaan). */
+:focus-visible {
+  outline: 3px solid var(--color-ginger);
+  outline-offset: 2px;
+  border-radius: 6px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  * {
+    animation: none !important;
+    transition: none !important;
+  }
+}
+
+/* B7 — mode cetak struk: saat print, sembunyikan header + navigasi
+ * supaya yang tercetak hanya isi (struk). Dipakai tombol "Cetak struk". */
+@media print {
+  header,
+  nav {
+    display: none !important;
+  }
+  body {
+    background: #fff !important;
+  }
 }
