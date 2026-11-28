@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { fmtRp, uid } from '../lib/calc.js'
+import { fmtRp, uid, availableIngredients } from '../lib/calc.js'
 import { clearAll, download, exportCsv, exportJson, resetDemo } from '../lib/store.js'
 import { Btn, Card, Field, Num, inputCls } from './ui.jsx'
 
@@ -12,6 +12,11 @@ function ProductEditor({ product, ingredients, onSave, onCancel }) {
   const [recipe, setRecipe] = useState(product?.recipe ?? [])
   const [newIng, setNewIng] = useState(ingredients[0]?.id ?? '')
   const [newQty, setNewQty] = useState('')
+
+  // Bahan yang belum ada di resep; kalau kosong, baris tambah-bahan
+  // diganti teks penjelasan (MINOR-2) — bukan dropdown kosong + tombol mati.
+  const available = availableIngredients(ingredients, recipe)
+  const selectedIng = available.some((i) => i.id === newIng) ? newIng : available[0]?.id ?? ''
 
   function save() {
     if (!name.trim()) { alert('Nama produk wajib diisi.'); return }
@@ -53,17 +58,19 @@ function ProductEditor({ product, ingredients, onSave, onCancel }) {
             )
           })}
         </ul>
-        {ingredients.length > 0 && (
+        {ingredients.length > 0 && available.length === 0 && (
+          <p className="mt-2 text-sm text-ink-soft">Semua bahan sudah ada di resep.</p>
+        )}
+        {available.length > 0 && (
           <div className="mt-2 flex items-center gap-2">
-            <select className={inputCls} value={newIng} onChange={(e) => setNewIng(e.target.value)}>
-              {ingredients.filter((i) => !recipe.some((r) => r.ingredientId === i.id)).map((i) => (
+            <select className={inputCls} value={selectedIng} onChange={(e) => setNewIng(e.target.value)}>
+              {available.map((i) => (
                 <option key={i.id} value={i.id}>{i.name} ({i.unit})</option>
               ))}
             </select>
             <div className="w-28 shrink-0"><Num value={newQty} min={0} step={0.1} onChange={setNewQty} placeholder="Jumlah" /></div>
             <Btn variant="ghost" onClick={() => {
-              const available = ingredients.filter((i) => !recipe.some((r) => r.ingredientId === i.id))
-              const ingId = available.some((i) => i.id === newIng) ? newIng : available[0]?.id
+              const ingId = selectedIng
               if (!ingId || !newQty || newQty <= 0) return
               setRecipe([...recipe, { ingredientId: ingId, qty: Number(newQty) }])
               setNewQty('')

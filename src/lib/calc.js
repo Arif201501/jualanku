@@ -96,6 +96,12 @@ export function last7Days(state) {
   return out
 }
 
+/** Bahan yang belum ada di resep — dipakai editor produk supaya dropdown
+ *  "tambah bahan" tidak pernah kosong tanpa penjelasan (MINOR-2). */
+export function availableIngredients(ingredients, recipe) {
+  return (ingredients || []).filter((i) => !(recipe || []).some((r) => r.ingredientId === i.id))
+}
+
 /** Bahan yang stoknya menipis: stock <= minStock. */
 export function lowStock(state) {
   return state.ingredients.filter((i) => Number(i.stock) <= Number(i.minStock))

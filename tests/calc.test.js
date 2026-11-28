@@ -12,6 +12,7 @@ import assert from 'node:assert/strict'
 import {
   batchCost, batchRevenue, batchProfit, dailyProfit, dailyRevenue,
   dailyUnitsSold, last7Days, lowStock, remainingUnits, fmtRp, fmtRpExact, fmtDate, todayStr,
+  availableIngredients,
 } from '../src/lib/calc.js'
 import { defaultState, emptyState, demoState } from '../src/lib/demo.js'
 
@@ -125,4 +126,21 @@ test('fmtRp / fmtRpExact / fmtDate / todayStr', () => {
   assert.match(todayStr(), /^\d{4}-\d{2}-\d{2}$/)
   assert.equal(fmtDate(''), '—')
   assert.match(fmtDate('2026-11-27'), /27 Nov 2026/)
+})
+
+test('availableIngredients (MINOR-2): filter bahan yang sudah ada di resep', () => {
+  const ings = s.ingredients // 9 bahan demo
+  const fullRecipe = s.products[0].recipe // 9 bahan lengkap
+  assert.equal(ings.length, 9)
+  assert.equal(fullRecipe.length, 9)
+  // Semua 9 sudah di resep → tidak ada yang bisa ditambah.
+  assert.deepEqual(availableIngredients(ings, fullRecipe), [])
+  // Resep kosong → semua 9 tersedia.
+  assert.equal(availableIngredients(ings, []).length, 9)
+  // Resep 8 bahan (tanpa GDL) → hanya GDL yang tersedia.
+  const partial = fullRecipe.filter((r) => r.ingredientId !== 'ing-gdl')
+  assert.deepEqual(availableIngredients(ings, partial).map((i) => i.id), ['ing-gdl'])
+  // Resep null/undefined diperlakukan sebagai kosong.
+  assert.equal(availableIngredients(ings, null).length, 9)
+  assert.equal(availableIngredients([], fullRecipe).length, 0)
 })

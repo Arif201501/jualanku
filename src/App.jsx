@@ -24,6 +24,12 @@ export default function App() {
 
   useEffect(() => { saveState(state) }, [state])
 
+  // MINOR-1: reset scroll ke atas setiap ganti tab — posisi scroll dari tab
+  // sebelumnya (mis. Pengaturan yang di-scroll) tidak boleh terbawa, supaya
+  // banner DATA DEMO di Beranda/Laba selalu terlihat penuh, tidak tertutup
+  // header lengket.
+  useEffect(() => { window.scrollTo(0, 0) }, [tab])
+
   function flash(msg) {
     setToast(msg)
     window.setTimeout(() => setToast(''), 4000)

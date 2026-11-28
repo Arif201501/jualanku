@@ -93,7 +93,7 @@ React 19 + Vite + Tailwind CSS 4. Tanpa backend, tanpa akun.
 ```bash
 npm install
 npm run dev        # dev server
-npm test           # 21 test (node --test)
+npm test           # 22 test (node --test)
 npm run build      # build produksi ke dist/ (+ isi precache SW)
 npm run preview    # pratinjau build produksi
 npm run scan-secrets  # pindai pola kredensial di source
