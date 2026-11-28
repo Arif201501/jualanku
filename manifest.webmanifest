@@ -1,1 +1,67 @@
-{"background_color":"#FFF8EC","categories":["business","productivity","shopping"],"description":"Aplikasi jualan untuk warung kecil — catat produksi, jualan, dan stok. Produk default: kembang tahu. Bisa dipakai offline.","dir":"ltr","display":"standalone","display_override":["standalone","minimal-ui"],"icons":[{"purpose":"any","sizes":"192x192","src":"/jualanku/icons/icon-192.png","type":"image/png"},{"purpose":"any","sizes":"512x512","src":"/jualanku/icons/icon-512.png","type":"image/png"},{"purpose":"maskable","sizes":"512x512","src":"/jualanku/icons/icon-512-maskable.png","type":"image/png"}],"id":"/jualanku/","lang":"id","name":"JualanKu","orientation":"portrait-primary","prefer_related_applications":false,"scope":"/jualanku/","screenshots":[],"short_name":"JualanKu","start_url":"/jualanku/?source=pwa","theme_color":"#B45309"}
+{
+  "background_color": "#FFF8EC",
+  "categories": [
+    "business",
+    "productivity",
+    "shopping"
+  ],
+  "description": "Aplikasi jualan untuk warung kecil — catat produksi, jualan, dan stok. Produk default: kembang tahu. Bisa dipakai offline.",
+  "dir": "ltr",
+  "display": "standalone",
+  "display_override": [
+    "standalone",
+    "minimal-ui"
+  ],
+  "icons": [
+    {
+      "purpose": "any",
+      "sizes": "192x192",
+      "src": "/jualanku/icons/icon-192.png",
+      "type": "image/png"
+    },
+    {
+      "purpose": "any",
+      "sizes": "512x512",
+      "src": "/jualanku/icons/icon-512.png",
+      "type": "image/png"
+    },
+    {
+      "purpose": "maskable",
+      "sizes": "512x512",
+      "src": "/jualanku/icons/icon-512-maskable.png",
+      "type": "image/png"
+    }
+  ],
+  "id": "/jualanku/",
+  "lang": "id",
+  "name": "JualanKu",
+  "orientation": "portrait-primary",
+  "prefer_related_applications": false,
+  "scope": "/jualanku/",
+  "screenshots": [
+    {
+      "src": "/jualanku/screenshots/beranda-narrow.png",
+      "sizes": "780x1688",
+      "type": "image/png",
+      "form_factor": "narrow",
+      "label": "Beranda JualanKu — ringkasan laba hari ini"
+    },
+    {
+      "src": "/jualanku/screenshots/agen-narrow.png",
+      "sizes": "780x1688",
+      "type": "image/png",
+      "form_factor": "narrow",
+      "label": "Chat Agen — catat jualan, belanja, dan produksi lewat ketikan"
+    },
+    {
+      "src": "/jualanku/screenshots/beranda-wide.png",
+      "sizes": "1280x720",
+      "type": "image/png",
+      "form_factor": "wide",
+      "label": "Beranda JualanKu di layar lebar"
+    }
+  ],
+  "short_name": "JualanKu",
+  "start_url": "/jualanku/?source=pwa",
+  "theme_color": "#B45309"
+}
