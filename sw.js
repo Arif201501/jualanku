@@ -1,0 +1,96 @@
+/* JualanKu — service worker template (cache-first app shell).
+ * Daftarkan dari main.jsx / main.ts: navigator.serviceWorker.register('./sw.js')
+ * (path relatif — scope SW mengikuti sub-path /jualanku/ di GitHub Pages).
+ * Versi cache: naikkan CACHE_VERSION setiap ada perubahan app shell.
+ */
+const CACHE_VERSION = "jualanku-v1";
+const APP_SHELL = [
+  "/jualanku/",
+  "/jualanku/index.html",
+  "/jualanku/manifest.webmanifest",
+  "/jualanku/icons/icon-192.png",
+  "/jualanku/icons/icon-512.png",
+  "/jualanku/icons/icon-512-maskable.png",
+  // Aset build Vite — diisi otomatis oleh scripts/inject-sw-assets.mjs
+  // (postbuild) dengan nama file nyata di dist/assets/ (hash Vite).
+    "/jualanku/assets/index-B-1Q1FCR.js",
+  "/jualanku/assets/index-BkRYAZdb.css",
+];
+
+// Install: precache app shell, lalu langsung aktif (skipWaiting).
+self.addEventListener("install", (event) => {
+  event.waitUntil(
+    caches
+      .open(CACHE_VERSION)
+      .then((cache) => cache.addAll(APP_SHELL))
+      .then(() => self.skipWaiting())
+  );
+});
+
+// Activate: hapus cache versi lama, ambil alih klien yang terbuka.
+self.addEventListener("activate", (event) => {
+  event.waitUntil(
+    caches
+      .keys()
+      .then((keys) =>
+        Promise.all(
+          keys
+            .filter((key) => key !== CACHE_VERSION)
+            .map((key) => caches.delete(key))
+        )
+      )
+      .then(() => self.clients.claim())
+  );
+});
+
+// Fetch: cache-first untuk app shell & aset statis, network-first untuk
+// navigasi halaman (supaya HTML terbaru tetap didapat saat online).
+self.addEventListener("fetch", (event) => {
+  const { request } = event;
+  if (request.method !== "GET") return;
+
+  // Navigasi (dokumen HTML): coba jaringan dulu, jatuh ke cache, lalu offline.
+  if (request.mode === "navigate") {
+    event.respondWith(
+      fetch(request)
+        .then((response) => {
+          const copy = response.clone();
+          caches.open(CACHE_VERSION).then((cache) => cache.put(request, copy));
+          return response;
+        })
+        .catch(() =>
+          caches
+            .match(request)
+            .then((cached) => cached || caches.match("/jualanku/index.html"))
+            .then(
+              (cached) =>
+                cached ||
+                new Response(
+                  "<!doctype html><html lang='id'><head><meta charset='utf-8'>" +
+                    "<title>JualanKu — Offline</title></head><body style='font-family:system-ui;padding:24px'>" +
+                    "<h1>Kamu sedang offline</h1><p>Buka lagi JualanKu saat ada sinyal. " +
+                    "Data jualan tersimpan di HP dan tidak hilang.</p></body></html>",
+                  { headers: { "Content-Type": "text/html; charset=utf-8" } }
+                )
+            )
+        )
+    );
+    return;
+  }
+
+  // Aset statis (JS/CSS/gambar/manifest): cache-first, isi cache dari jaringan.
+  event.respondWith(
+    caches.match(request).then(
+      (cached) =>
+        cached ||
+        fetch(request).then((response) => {
+          // Hanya cache respons yang sehat & same-origin.
+          if (response.ok && new URL(request.url).origin === self.location.origin) {
+            const copy = response.clone();
+            caches.open(CACHE_VERSION).then((cache) => cache.put(request, copy));
+          }
+          return response;
+        })
+    )
+  );
+});
