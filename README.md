@@ -12,7 +12,7 @@ tersimpan lokal di perangkat (localStorage), bisa di-install sebagai PWA.
 - **Produksi** — catat batch produksi (modal, hasil, tanggal)
 - **Jualan** — catat penjualan harian
 - **Stok** — stok bahan baku dengan pengingat restock
-- **Laba** — laporan laba per hari / minggu / bulan + ekspor JSON & CSV
+- **Laba** — laporan laba per hari / 7 hari terakhir + ekspor JSON & CSV
 - **Pengaturan** — ganti produk, reset data demo, hapus semua data
 - **Offline / PWA** — service worker + manifest, bisa di-install di HP
 
