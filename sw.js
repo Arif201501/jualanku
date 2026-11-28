@@ -14,8 +14,8 @@ const APP_SHELL = [
   "/jualanku/icons/icon-512-maskable.png",
   // Aset build Vite — diisi otomatis oleh scripts/inject-sw-assets.mjs
   // (postbuild) dengan nama file nyata di dist/assets/ (hash Vite).
-    "/jualanku/assets/index-z4KNBPXL.css",
-  "/jualanku/assets/index-zdw_15_j.js",
+    "/jualanku/assets/index-CHvIHDd9.css",
+  "/jualanku/assets/index-RSnFel6f.js",
 ];
 
 // Install: precache app shell, lalu langsung aktif (skipWaiting).
@@ -61,8 +61,11 @@ self.addEventListener("fetch", (event) => {
         })
         .catch(() =>
           caches
-            .match(request)
-            .then((cached) => cached || caches.match("/jualanku/index.html"))
+            // ignoreVary: respons server membawa "Vary: Origin" sementara
+            // request <script>/<link crossorigin> mengirim header Origin —
+            // tanpa ini, caches.match selalu MISS offline dan aplikasi blank.
+            .match(request, { ignoreVary: true })
+            .then((cached) => cached || caches.match("/jualanku/index.html", { ignoreVary: true }))
             .then(
               (cached) =>
                 cached ||
@@ -80,8 +83,9 @@ self.addEventListener("fetch", (event) => {
   }
 
   // Aset statis (JS/CSS/gambar/manifest): cache-first, isi cache dari jaringan.
+  // ignoreVary: lihat catatan di handler navigasi (Vary: Origin vs crossorigin).
   event.respondWith(
-    caches.match(request).then(
+    caches.match(request, { ignoreVary: true }).then(
       (cached) =>
         cached ||
         fetch(request).then((response) => {
