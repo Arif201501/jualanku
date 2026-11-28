@@ -104,7 +104,6 @@ export default function Produce({ state, onSave }) {
 
           <p className="rounded-xl bg-surface-warm p-3 text-sm">
             Modal batch ini: <b>{fmtRp(modal)}</b>
-            {product && unitsMade > 0 && <span className="text-ink-soft"> ({fmtRp(modal / unitsMade)} per {product.unit})</span>}
           </p>
 
           {product?.technique && (
