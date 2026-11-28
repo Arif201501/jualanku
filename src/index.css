@@ -13,6 +13,13 @@
   --color-ink-soft: #6b543a;
   --color-primary: #b45309;
   --color-primary-hover: #92400e;
+  /* Angka uang harus tetap tajam dibaca (target kontras WCAG AAA 7:1):
+     primary-deep #7c2d12 = putih di atasnya ~9,4:1; money-good #1b5e20
+     ~7,9:1 dan money-bad #8c1d18 ~9,1:1 di atas putih. Jangan pakai
+     --color-primary / --color-leaf / --color-danger untuk angka uang. */
+  --color-primary-deep: #7c2d12;
+  --color-money-good: #1b5e20;
+  --color-money-bad: #8c1d18;
   --color-accent: #e8890c;
   --color-accent-soft: #f5b041;
   --color-leaf: #2e7d32;

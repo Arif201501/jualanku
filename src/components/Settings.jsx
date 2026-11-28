@@ -1,7 +1,8 @@
 import { useState } from 'react'
-import { fmtRp, uid, availableIngredients } from '../lib/calc.js'
+import { fmtRp, nonNeg, uid, availableIngredients } from '../lib/calc.js'
 import { clearAll, download, exportCsv, exportJson, resetDemo } from '../lib/store.js'
-import { Btn, Card, Field, Num, inputCls } from './ui.jsx'
+import { askLlm, clearLlmSettings, hasLlmKey, loadLlmSettings, saveLlmSettings, LLM_PROVIDERS } from '../lib/llm.js'
+import { Btn, Card, ErrorState, Field, Num, inputCls } from './ui.jsx'
 
 function ProductEditor({ product, ingredients, onSave, onCancel }) {
   const [name, setName] = useState(product?.name ?? '')
@@ -13,8 +14,6 @@ function ProductEditor({ product, ingredients, onSave, onCancel }) {
   const [newIng, setNewIng] = useState(ingredients[0]?.id ?? '')
   const [newQty, setNewQty] = useState('')
 
-  // Bahan yang belum ada di resep; kalau kosong, baris tambah-bahan
-  // diganti teks penjelasan (MINOR-2) — bukan dropdown kosong + tombol mati.
   const available = availableIngredients(ingredients, recipe)
   const selectedIng = available.some((i) => i.id === newIng) ? newIng : available[0]?.id ?? ''
 
@@ -25,10 +24,10 @@ function ProductEditor({ product, ingredients, onSave, onCancel }) {
       id: product?.id ?? uid(),
       name: name.trim(),
       unit: unit.trim() || 'unit',
-      price: Number(price),
-      batchSize: Number(batchSize) || 1,
+      price: Math.max(1, nonNeg(price)),
+      batchSize: Math.max(1, Math.round(nonNeg(batchSize)) || 1),
       technique,
-      recipe: recipe.filter((r) => r.qty > 0),
+      recipe: recipe.filter((r) => r.qty > 0).map((r) => ({ ...r, qty: nonNeg(r.qty) })),
     })
   }
 
@@ -52,8 +51,8 @@ function ProductEditor({ product, ingredients, onSave, onCancel }) {
             return (
               <li key={r.ingredientId} className="flex items-center gap-2 text-sm">
                 <span className="w-28 shrink-0">{ing?.name ?? 'Bahan dihapus'} <span className="text-ink-soft">({ing?.unit ?? ''})</span></span>
-                <Num value={r.qty} min={0} step={0.1} onChange={(v) => setRecipe(recipe.map((x) => (x.ingredientId === r.ingredientId ? { ...x, qty: v } : x)))} />
-                <button className="shrink-0 text-danger" onClick={() => setRecipe(recipe.filter((x) => x.ingredientId !== r.ingredientId))}>Hapus</button>
+                <Num value={r.qty} min={0} step={0.1} onChange={(v) => setRecipe(recipe.map((x) => (x.ingredientId === r.ingredientId ? { ...x, qty: nonNeg(v) } : x)))} />
+                <button className="min-h-12 shrink-0 px-2 text-danger" onClick={() => setRecipe(recipe.filter((x) => x.ingredientId !== r.ingredientId))}>Hapus</button>
               </li>
             )
           })}
@@ -72,7 +71,7 @@ function ProductEditor({ product, ingredients, onSave, onCancel }) {
             <Btn variant="ghost" onClick={() => {
               const ingId = selectedIng
               if (!ingId || !newQty || newQty <= 0) return
-              setRecipe([...recipe, { ingredientId: ingId, qty: Number(newQty) }])
+              setRecipe([...recipe, { ingredientId: ingId, qty: nonNeg(newQty) }])
               setNewQty('')
             }}>+ Bahan</Btn>
           </div>
@@ -83,6 +82,85 @@ function ProductEditor({ product, ingredients, onSave, onCancel }) {
         <Btn variant="ghost" onClick={onCancel}>Batal</Btn>
       </div>
     </div>
+  )
+}
+
+function LlmSection() {
+  const [settings, setSettings] = useState(() => loadLlmSettings())
+  const [msg, setMsg] = useState('')
+  const [err, setErr] = useState('')
+  const [testing, setTesting] = useState(false)
+  const provider = LLM_PROVIDERS[settings.provider]
+
+  function save() {
+    saveLlmSettings(settings)
+    setMsg(hasLlmKey(settings) ? 'Key tersimpan di HP ini saja — tidak pernah dikirim ke mana pun kecuali ke provider yang kamu pilih saat bertanya.' : 'Pengaturan AI Live tersimpan (belum ada key — chat tetap jalan offline).')
+    setErr('')
+  }
+
+  async function test() {
+    if (!hasLlmKey(settings)) { setErr('Key belum diisi — tempel dulu key gratismu, lalu tekan Simpan.'); return }
+    setTesting(true)
+    setErr('')
+    setMsg('')
+    try {
+      const answer = await askLlm('Tes koneksi — jawab singkat "OK, koneksi jalan".', 'Tes koneksi JualanKu.', settings)
+      setMsg(`Koneksi jalan. Jawaban AI: "${answer.slice(0, 120)}"`)
+    } catch (e) {
+      setErr(e.message || 'Tes koneksi gagal.')
+    } finally {
+      setTesting(false)
+    }
+  }
+
+  return (
+    <Card>
+      <p className="font-semibold">Mode AI Live (opsional)</p>
+      <p className="mt-1 text-sm text-ink-soft">
+        Tanpa key, Agen di tab chat tetap jalan penuh secara offline. Kalau mau jawaban AI yang lebih luwes,
+        tempel key gratis milikmu sendiri di sini. Key hanya tersimpan di HP ini — tidak pernah masuk aplikasi,
+        tidak pernah dikirim ke server lain.
+      </p>
+      {hasLlmKey(settings) && (
+        <p className="mt-2 rounded-xl bg-leaf-soft p-3 text-sm text-leaf">
+          Key sudah tersimpan di HP ini (ujung key: …{settings.apiKey.slice(-4)}). Untuk mengganti, tempel key baru lalu Simpan.
+        </p>
+      )}
+      <div className="mt-3 space-y-3">
+        <Field label="Provider">
+          <select className={inputCls} value={settings.provider} onChange={(e) => setSettings({ ...settings, provider: e.target.value, model: '' })}>
+            {Object.entries(LLM_PROVIDERS).map(([id, p]) => (
+              <option key={id} value={id}>{p.label}</option>
+            ))}
+          </select>
+          <p className="mt-1 text-xs text-ink-soft">{provider.hint}</p>
+        </Field>
+        <Field label="Model (kosongkan = pakai bawaan gratis)" hint={`Bawaan: ${provider.defaultModel}`}>
+          <input className={inputCls} value={settings.model} placeholder={provider.defaultModel}
+            onChange={(e) => setSettings({ ...settings, model: e.target.value })} />
+        </Field>
+        <Field label="API key milikmu">
+          <input type="password" className={inputCls} value={settings.apiKey} autoComplete="off"
+            placeholder="Tempel key di sini"
+            onChange={(e) => setSettings({ ...settings, apiKey: e.target.value.trim() })} />
+        </Field>
+        {msg && <p className="rounded-xl bg-leaf-soft p-3 text-sm text-leaf">{msg}</p>}
+        {err && <ErrorState title="Gagal" text={err} onRetry={test} />}
+        <div className="flex flex-wrap gap-2">
+          <Btn onClick={save}>Simpan key</Btn>
+          <Btn variant="ghost" onClick={test} disabled={testing}>{testing ? 'Mengetes…' : 'Tes koneksi'}</Btn>
+          {hasLlmKey(settings) && (
+            <Btn variant="danger" onClick={() => {
+              if (!window.confirm('Hapus key AI Live dari HP ini? Chat kembali jalan offline penuh.')) return
+              clearLlmSettings()
+              setSettings(loadLlmSettings())
+              setMsg('Key sudah dihapus dari HP ini.')
+              setErr('')
+            }}>Hapus key</Btn>
+          )}
+        </div>
+      </div>
+    </Card>
   )
 }
 
@@ -109,6 +187,8 @@ export default function Settings({ state, onSave }) {
     <div className="space-y-4">
       <h1 className="text-xl font-bold">Pengaturan</h1>
       {msg && <p className="rounded-xl bg-leaf-soft p-3 text-sm text-leaf">{msg}</p>}
+
+      <LlmSection />
 
       <Card>
         <p className="font-semibold">Produk</p>
@@ -151,6 +231,10 @@ export default function Settings({ state, onSave }) {
             ? 'Saat ini memakai DATA DEMO — angka laba/penjualan di aplikasi hanya contoh, bukan penjualan beneran.'
             : 'Data saat ini bukan data demo. Laba yang tampil berasal dari batch yang dicatat sendiri.'}
         </p>
+        <p className="mt-2 text-sm text-ink-soft">
+          "Muat data demo" mengganti data sekarang dengan contoh 2 batch kembang tahu.
+          "Hapus semua data" mengosongkan semuanya (laba kembali Rp0) — produk dan bahan kembali ke bawaan.
+        </p>
         <div className="mt-3 flex flex-wrap gap-2">
           <Btn variant="ghost" onClick={() => download('jualanku.json', exportJson(state), 'application/json')}>⬇ Unduh data (JSON)</Btn>
           <Btn variant="ghost" onClick={() => download('jualanku.csv', exportCsv(state), 'text/csv')}>⬇ Unduh data (CSV)</Btn>
@@ -159,16 +243,11 @@ export default function Settings({ state, onSave }) {
             onSave(resetDemo())
             setMsg('Data demo dimuat. Angka di Beranda dan Laba sekarang bertanda DATA DEMO — itu contoh, bukan penjualan beneran.')
           }}>▶ Muat data demo</Btn>
-          <Btn variant="warn" onClick={() => {
-            if (!window.confirm('Kembalikan data demo awal? Data sekarang akan diganti.')) return
-            onSave(resetDemo())
-            setMsg('Data demo dipulihkan.')
-          }}>↺ Reset data demo</Btn>
           <Btn variant="danger" onClick={() => {
-            if (!window.confirm('Hapus SEMUA batch dan kembali ke data awal yang kosong? Produk dan bahan kembali ke bawaan. Ini tidak bisa dibatalkan.')) return
+            if (!window.confirm('Hapus SEMUA data dan kembali ke data awal yang kosong? Produk dan bahan kembali ke bawaan. Ini tidak bisa dibatalkan.')) return
             onSave(clearAll())
             setMsg('Semua data dihapus — aplikasi kembali kosong (laba Rp0).')
-          }}>Hapus semua data</Btn>
+          }}>Hapus semua data (kembali kosong)</Btn>
         </div>
         <p className="mt-3 text-xs text-ink-soft">
           Semua data tersimpan di HP ini saja. Tanpa akun, tanpa internet.

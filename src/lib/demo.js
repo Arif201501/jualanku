@@ -29,7 +29,8 @@ export const TEKNIK_KEMBANG_TAHU =
   '4) Sementara itu larutkan GDL + maizena + 3 sdm air di mangkok kecil sampai benar-benar larut. ' +
   '5) Tuang larutan GDL ke dasar mangkok besar, lalu tuang susu dari ketinggian 30–40 cm supaya tercampur sendiri. ' +
   '6) JANGAN diaduk dan JANGAN digoyang setelah susu masuk. Diamkan 30 menit sampai mengeras. ' +
-  '7) Kuah jahe: rebus gula merah, gula pasir, jahe, pandan + 1.300 ml air sampai mendidih, saring. Sajikan 200 ml tahu + 100 ml kuah per cup 300 ml.'
+  '7) Kuah jahe: rebus gula merah, gula pasir, jahe, pandan + 1.300 ml air sampai mendidih, saring. Sajikan 200 ml tahu + 100 ml kuah per cup 300 ml. ' +
+  'Catatan GDL: standar umum 2,5–3,5 g per liter susu; resep ini pakai 2 g per liter — varian yang lebih lembut untuk kembang tahu.'
 
 const RECIPE_10_CUP = [
   { ingredientId: 'ing-kedelai', qty: 250 },
@@ -58,6 +59,8 @@ const STARTER_INGREDIENTS = [
 function baseState() {
   return {
     demo: false,
+    // Riwayat chat Agen (lokal, di key state yang sama). Bukan data jualan.
+    chat: [],
     products: [
       {
         id: 'prod-kembang-tahu',

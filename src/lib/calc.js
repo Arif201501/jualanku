@@ -171,3 +171,53 @@ export function lowStock(state) {
 export function remainingUnits(batch) {
   return Math.max(0, (Number(batch.unitsMade) || 0) - (Number(batch.unitsSold) || 0))
 }
+
+/** Clamp angka ke >= 0 (angka bukan-angka / negatif → 0). Dipakai di semua
+ *  input angka supaya stok / harga / takaran tidak pernah negatif
+ *  (Number(-5) || 0 = -5 adalah bug lama — nilai negatif itu truthy). */
+export function nonNeg(v) {
+  const n = Number(v)
+  return Number.isFinite(n) && n > 0 ? n : 0
+}
+
+/** Skala resep per BATCH UTUH (bukan linear mentah).
+ *  Produksi hanya dalam kelipatan ukuran batch resep (10 cup): 1 batch =
+ *  resep penuh, 2 batch = 2× resep. Gas selalu bilangan bulat per batch
+ *  (tidak pernah 0,1 batch), GDL selalu kelipatan 4 g (tidak pernah 0,4 g
+ *  yang tak bisa ditimbang).
+ *  @returns {{ batches, unitsMade, usage, error }} — error berisi pesan
+ *  polos kalau jumlah cup bukan kelipatan batch (mis. 5 cup). */
+export function scaleRecipe(recipe, unitsMade, batchSize) {
+  const size = Number(batchSize) || 1
+  const units = Number(unitsMade) || 0
+  if (units <= 0) return { batches: 0, unitsMade: 0, usage: [], error: 'Jumlah cup harus lebih dari 0.' }
+  if (units % size !== 0) {
+    const batches = Math.max(1, Math.round(units / size))
+    return {
+      batches, unitsMade: batches * size,
+      usage: (recipe || []).map((r) => ({ ingredientId: r.ingredientId, qty: r.qty * batches })),
+      error: `Resep ini dibuat per ${size} cup (1 batch penuh). ${units} cup bukan kelipatan ${size} — paling dekat ${batches * size} cup (${batches} batch). Gas dihitung 1 per batch dan GDL ditimbang per batch supaya takarannya pas.`,
+    }
+  }
+  const batches = units / size
+  return {
+    batches, unitsMade: units,
+    usage: (recipe || []).map((r) => ({ ingredientId: r.ingredientId, qty: r.qty * batches })),
+    error: '',
+  }
+}
+
+/** Validasi takaran bahan yang diubah manual di Produksi: tidak negatif,
+ *  gas harus bilangan bulat (per batch penuh), GDL kalau dipakai minimal
+ *  1 gram (di bawah itu tidak bisa ditimbang dan berisiko gagal). */
+export function validateUsage(usage, state) {
+  for (const u of usage || []) {
+    const ing = ingredientById(state, u.ingredientId)
+    if (!ing) continue
+    const qty = Number(u.qty) || 0
+    if (qty < 0) return `Takaran ${ing.name} tidak boleh minus.`
+    if (/gas/i.test(ing.name) && !Number.isInteger(qty)) return 'Gas dihitung per batch penuh (1, 2, 3…) — tidak bisa setengah batch.'
+    if (/gdl/i.test(ing.name) && qty > 0 && qty < 1) return 'GDL kurang dari 1 gram susah ditimbang dan bisa bikin kembang tahu gagal — pakai minimal 1 batch penuh (4 gram).'
+  }
+  return ''
+}

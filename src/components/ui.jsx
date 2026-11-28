@@ -1,7 +1,7 @@
 export function DemoBanner() {
   return (
     <div className="rounded-xl bg-accent p-3 text-sm font-semibold text-ink ring-1 ring-accent">
-      DATA DEMO — angka di sini hanya contoh, bukan penjualan beneran. Matikan lewat Pengaturan → Hapus semua data.
+      DATA DEMO — angka di sini hanya contoh, bukan penjualan beneran. Matikan lewat Pengaturan → Hapus semua data (kembali kosong).
     </div>
   )
 }
@@ -26,15 +26,17 @@ export function Card({ children, className = '' }) {
 }
 
 export function Btn({ children, onClick, variant = 'primary', type = 'button', disabled }) {
+  // Sentuh (riset Keenable Q5a/Q5c): semua tombol min 48×48 px, aksi utama
+  // 56 px (ideal 56–64 px), jarak antar tombol ≥ 8 px (pemakai: gap-2).
   const styles = {
-    primary: 'bg-primary text-white hover:bg-primary-hover',
-    ghost: 'bg-surface text-ink ring-1 ring-border hover:bg-surface-warm',
-    danger: 'bg-danger text-white hover:bg-danger-hover',
-    warn: 'bg-accent text-ink hover:bg-accent-soft',
+    primary: 'bg-primary text-white hover:bg-primary-hover min-h-14 px-5',
+    ghost: 'bg-surface text-ink ring-1 ring-border hover:bg-surface-warm min-h-12 px-4',
+    danger: 'bg-danger text-white hover:bg-danger-hover min-h-12 px-4',
+    warn: 'bg-accent text-ink hover:bg-accent-soft min-h-12 px-4',
   }[variant]
   return (
     <button type={type} onClick={onClick} disabled={disabled}
-      className={`min-h-12 rounded-xl px-4 py-2.5 text-sm font-semibold disabled:opacity-50 ${styles}`}>
+      className={`rounded-xl py-2.5 text-sm font-semibold disabled:opacity-50 ${styles}`}>
       {children}
     </button>
   )
@@ -57,6 +59,32 @@ export function Num({ value, onChange, min, step, placeholder }) {
   return (
     <input type="number" inputMode="decimal" className={inputCls} value={value}
       min={min} step={step} placeholder={placeholder}
-      onChange={(e) => onChange(e.target.value === '' ? '' : Number(e.target.value))} />
+      onChange={(e) => {
+        if (e.target.value === '') { onChange(''); return }
+        const v = Number(e.target.value)
+        // Tolak negatif di sumbernya: min=0 → -5 jadi 0 (bukan -5).
+        onChange(Number.isFinite(v) && min !== undefined && v < min ? min : v)
+      }} />
+  )
+}
+
+/** Skeleton loading (riset Q5b): bentuk konten yang akan datang, bukan
+ *  spinner kosong — dipakai saat Agen menunggu jawaban AI Live. */
+export function Skeleton({ className = '' }) {
+  return <div aria-hidden="true" className={`animate-pulse rounded-xl bg-border/60 ${className}`} />
+}
+
+/** Error state (riset Q5b): spesifik + cara perbaiki + tombol "Coba lagi". */
+export function ErrorState({ title, text, onRetry }) {
+  return (
+    <div className="rounded-2xl bg-danger-soft p-4 ring-1 ring-danger-soft">
+      <p className="font-semibold text-money-bad">{title}</p>
+      <p className="mt-1 text-sm text-ink">{text}</p>
+      {onRetry && (
+        <button onClick={onRetry} className="mt-3 min-h-12 rounded-xl bg-danger px-4 py-2.5 text-sm font-semibold text-white">
+          Coba lagi
+        </button>
+      )}
+    </div>
   )
 }

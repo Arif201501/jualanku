@@ -1,27 +1,28 @@
 import { useMemo, useState } from 'react'
-import { fmtRp, ingredientById, productById, snapshotUsage, todayStr, uid } from '../lib/calc.js'
+import { fmtRp, ingredientById, nonNeg, productById, scaleRecipe, snapshotUsage, todayStr, uid, validateUsage } from '../lib/calc.js'
 import { Btn, Card, Field, NextStep, Num, inputCls } from './ui.jsx'
 
 export default function Produce({ state, onSave, go }) {
   const [productId, setProductId] = useState(state.products[0]?.id ?? '')
   const [date, setDate] = useState(todayStr())
-  const [unitsMade, setUnitsMade] = useState(state.products[0]?.batchSize ?? 4)
-  const [usage, setUsage] = useState(null) // null = pakai resep (diskala)
+  // Produksi HANYA per batch utuh (1 batch = ukuran resep, mis. 10 cup).
+  // Gas dihitung 1 per batch dan GDL ditimbang per batch — tidak pernah
+  // 0,1 batch gas atau 0,4 g GDL yang tidak bisa ditimbang.
+  const [batches, setBatches] = useState(1)
+  const [usage, setUsage] = useState(null) // null = pakai resep (per batch)
   const [error, setError] = useState('')
 
   const product = productById(state, productId)
+  const size = product?.batchSize || 10
+  const unitsMade = batches * size
+  const unitLabel = product?.unit ? product.unit.charAt(0).toUpperCase() + product.unit.slice(1) : 'Cup'
 
-  // Bahan terpakai default: resep × (unit jadi / ukuran batch resep).
   const defaultUsage = useMemo(() => {
     if (!product) return []
-    const scale = (Number(unitsMade) || 0) / (product.batchSize || 1)
-    return (product.recipe || []).map((r) => ({ ingredientId: r.ingredientId, qty: r.qty * scale }))
-  }, [product, unitsMade])
+    return scaleRecipe(product.recipe, unitsMade, size).usage
+  }, [product, unitsMade, size])
 
   const shownUsage = usage ?? defaultUsage
-  // MINOR-3 (review ronde 3): judul menghitung HANYA baris yang benar-benar
-  // tampil — bahan yang sudah dihapus di Stok tidak dirender (return null
-  // di map bawah), jadi tidak boleh ikut dihitung di "(N bahan)".
   const visibleUsageCount = shownUsage.filter((u) => ingredientById(state, u.ingredientId)).length
   const modal = shownUsage.reduce((s, u) => {
     const ing = ingredientById(state, u.ingredientId)
@@ -31,19 +32,21 @@ export default function Produce({ state, onSave, go }) {
   function pickProduct(id) {
     const p = productById(state, id)
     setProductId(id)
-    setUnitsMade(p?.batchSize ?? 1)
+    setBatches(1)
     setUsage(null)
     setError('')
   }
 
   function setQty(ingredientId, qty) {
     const base = usage ?? defaultUsage
-    setUsage(base.map((u) => (u.ingredientId === ingredientId ? { ...u, qty } : u)))
+    setUsage(base.map((u) => (u.ingredientId === ingredientId ? { ...u, qty: nonNeg(qty) } : u)))
   }
 
   function save() {
     if (!product) { setError('Pilih produk dulu.'); return }
-    if (!unitsMade || unitsMade <= 0) { setError('Jumlah unit jadi harus lebih dari 0.'); return }
+    if (!batches || batches <= 0) { setError('Jumlah batch harus lebih dari 0.'); return }
+    const usageError = validateUsage(shownUsage, state)
+    if (usageError) { setError(usageError); return }
     const kurang = shownUsage.filter((u) => {
       const ing = ingredientById(state, u.ingredientId)
       return ing && (Number(u.qty) || 0) > Number(ing.stock)
@@ -56,8 +59,6 @@ export default function Produce({ state, onSave, go }) {
       id: uid(),
       productId,
       date,
-      // Snapshot harga beli tiap bahan SAAT produksi (KRITIS-1): edit harga
-      // beli / hapus bahan sesudahnya tidak mengubah modal batch ini.
       usage: snapshotUsage(shownUsage.map((u) => ({ ingredientId: u.ingredientId, qty: Number(u.qty) || 0 })), state),
       unitsMade: Number(unitsMade),
       unitsSold: 0,
@@ -93,13 +94,20 @@ export default function Produce({ state, onSave, go }) {
             <Field label="Tanggal">
               <input type="date" className={inputCls} value={date} onChange={(e) => setDate(e.target.value)} />
             </Field>
-            <Field label={`Cup jadi`} hint={`Resep untuk ${product?.batchSize ?? ''} ${product?.unit ?? ''}`}>
-              <Num value={unitsMade} min={1} onChange={(v) => { setUnitsMade(v); setUsage(null) }} />
+            <Field label="Batch" hint={`1 batch = ${size} ${product?.unit ?? ''}`}>
+              <Num value={batches} min={1} onChange={(v) => { setBatches(Math.max(1, Number(v) || 1)); setUsage(null) }} />
             </Field>
           </div>
+          <p className="rounded-xl bg-surface-warm p-3 text-sm">
+            {unitLabel} jadi: <b>{unitsMade} {product?.unit ?? ''}</b> ({batches} batch)
+          </p>
+          <p className="text-xs text-ink-soft">
+            Resep dibuat per batch penuh supaya takarannya pas: gas 1 per batch, GDL 4 gram per batch.
+            Tidak bisa setengah batch — kalau cuma butuh sedikit, buat 1 batch saja.
+          </p>
 
           <details className="rounded-xl bg-surface-warm p-3">
-            <summary className="cursor-pointer text-sm font-medium text-ink">
+            <summary className="flex min-h-12 cursor-pointer items-center text-sm font-medium text-ink">
               Bahan terpakai ({visibleUsageCount} bahan) — lihat / ubah
             </summary>
             <div className="mt-2 space-y-2">
@@ -118,16 +126,16 @@ export default function Produce({ state, onSave, go }) {
                 )
               })}
             </div>
-            <p className="mt-2 text-xs text-ink-soft">Jumlah bahan ikut resep dan menyesuaikan jumlah cup di atas. Ubah kalau takarannya beda.</p>
+            <p className="mt-2 text-xs text-ink-soft">Jumlah bahan ikut resep dan menyesuaikan jumlah batch di atas. Ubah kalau takarannya beda.</p>
           </details>
 
           <p className="rounded-xl bg-surface-warm p-3 text-sm">
-            Modal batch ini: <b>{fmtRp(modal)}</b>
+            Modal batch ini: <b className="money">{fmtRp(modal)}</b>
           </p>
 
           {product?.technique && (
             <details className="rounded-xl bg-leaf-soft p-3 text-sm text-leaf">
-              <summary className="cursor-pointer font-semibold">Cara membuat — {product.name} (buka panduan)</summary>
+              <summary className="flex min-h-12 cursor-pointer items-center font-semibold">Cara membuat — {product.name} (buka panduan)</summary>
               <p className="mt-1 whitespace-pre-wrap">{product.technique}</p>
             </details>
           )}

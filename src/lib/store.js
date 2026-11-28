@@ -41,6 +41,8 @@ export function migrateState(state) {
   const byId = new Map((state.ingredients || []).map((i) => [i.id, i]))
   return {
     ...state,
+    // Riwayat chat Agen: state lama belum punya → mulai kosong.
+    chat: Array.isArray(state.chat) ? state.chat.slice(-100) : [],
     batches: (state.batches || []).map((b) => ({
       ...b,
       usage: (b.usage || []).map((u) => {
@@ -82,21 +84,37 @@ export function exportJson(state) {
 
 export function exportCsv(state) {
   const esc = (s) => String(s ?? '').replace(/;/g, ',').replace(/\n/g, ' ')
-  const head = 'tanggal;produk;unit_dibuat;unit_terjual;harga_per_unit_rp;modal_rp;hasil_rp;laba_rp'
+  // Bagian 1 — per batch: total hasil/modal/laba. TIDAK ada kolom
+  // "harga_per_unit" di sini karena satu batch bisa terjual dengan harga
+  // berbeda — harga per penjualan ada di bagian 2, per penjualan.
+  const head = 'tanggal;produk;unit_dibuat;unit_terjual;hasil_rp;modal_rp;laba_rp'
   const rows = state.batches.map((b) => {
     const p = state.products.find((x) => x.id === b.productId)
     const modal = batchCost(b, state)
     const hasil = batchRevenue(b)
     return [
       b.date, esc(p ? p.name : b.productId), b.unitsMade, b.unitsSold,
-      b.price, modal, hasil, hasil - modal,
+      hasil, modal, hasil - modal,
     ].join(';')
   })
+  // Bagian 2 — per penjualan: tiap baris membawa harga SAAT penjualan itu.
+  const headSales = '\n\ntanggal_penjualan;produk;unit_terjual;harga_per_unit_rp;total_penjualan_rp'
+  const rowsSales = []
+  for (const b of state.batches) {
+    const p = state.products.find((x) => x.id === b.productId)
+    if (Array.isArray(b.sales) && b.sales.length > 0) {
+      for (const s of b.sales) {
+        rowsSales.push([s.date || b.date, esc(p ? p.name : b.productId), s.units, s.price, (Number(s.units) || 0) * (Number(s.price) || 0)].join(';'))
+      }
+    } else if ((Number(b.unitsSold) || 0) > 0) {
+      rowsSales.push([b.date, esc(p ? p.name : b.productId), b.unitsSold, b.price, (Number(b.unitsSold) || 0) * (Number(b.price) || 0)].join(';'))
+    }
+  }
   const head2 = '\n\nbahan;satuan;stok;stok_minimum;harga_beli_rp'
   const rows2 = state.ingredients.map((i) =>
     [esc(i.name), esc(i.unit), i.stock, i.minStock, i.buyPrice].join(';'),
   )
-  return [head, ...rows, head2, ...rows2].join('\n')
+  return [head, ...rows, headSales, ...rowsSales, head2, ...rows2].join('\n')
 }
 
 export function download(filename, content, mime = 'application/json') {

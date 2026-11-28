@@ -3,7 +3,7 @@
  * (path relatif — scope SW mengikuti sub-path /jualanku/ di GitHub Pages).
  * Versi cache: naikkan CACHE_VERSION setiap ada perubahan app shell.
  */
-const CACHE_VERSION = "jualanku-v1";
+const CACHE_VERSION = "jualanku-v2";
 const APP_SHELL = [
   "/jualanku/",
   "/jualanku/index.html",
@@ -17,12 +17,34 @@ const APP_SHELL = [
   /*__VITE_ASSETS__*/
 ];
 
-// Install: precache app shell, lalu langsung aktif (skipWaiting).
+// Aset OPSIONAL (screenshot PWA untuk Rich Install UI): besar dan tidak
+// dibutuhkan supaya aplikasi jalan — di-cache satu per satu, gagal satu
+// tidak menggagalkan yang lain (cache.addAll itu ATOMIK: satu aset gagal
+// → seluruh batch batal → SW tidak terpasang → offline mati).
+const OPTIONAL_ASSETS = [
+  "/jualanku/screenshots/beranda-narrow.png",
+  "/jualanku/screenshots/agen-narrow.png",
+  "/jualanku/screenshots/beranda-wide.png",
+];
+
+// Install: precache shell kritis (addAll — gagal di sini memang harus
+// menggagalkan install supaya tidak ada shell setengah jadi), lalu aset
+// opsional satu per satu dengan .catch + log nama file yang gagal.
 self.addEventListener("install", (event) => {
   event.waitUntil(
     caches
       .open(CACHE_VERSION)
-      .then((cache) => cache.addAll(APP_SHELL))
+      .then((cache) =>
+        cache.addAll(APP_SHELL).then(() =>
+          Promise.all(
+            OPTIONAL_ASSETS.map((url) =>
+              cache.add(url).catch((err) => {
+                console.warn(`[sw] aset opsional gagal di-cache, dilewati: ${url}`, err);
+              })
+            )
+          )
+        )
+      )
       .then(() => self.skipWaiting())
   );
 });

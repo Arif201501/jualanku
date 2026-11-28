@@ -12,6 +12,9 @@ export default function Home({ state, go }) {
   const batchHariIni = new Set(salesOnDate(state, today).map((e) => e.batch.id)).size
   const menipis = lowStock(state)
   const recent = [...state.batches].sort((a, b) => (b.date + b.id).localeCompare(a.date + a.id)).slice(0, 5)
+  // Catatan soal modal penuh hanya relevan kalau ada batch yang belum habis
+  // terjual (cup yang belum terjual masih stok, bukan rugi) — kalau semua
+  // batch sudah habis, catatan itu tidak ditampilkan.
 
   return (
     <div className="space-y-4">
@@ -35,13 +38,13 @@ export default function Home({ state, go }) {
       ) : null}
 
       <div className="grid grid-cols-2 gap-3">
-        <Card className="!bg-primary !ring-primary text-white">
+        <Card className="!bg-primary-deep !ring-primary-deep text-white">
           <p className="text-sm text-amber-100">Laba hari ini</p>
-          <p className="text-2xl font-bold">{fmtRp(laba)}</p>
+          <p className="money text-2xl">{fmtRp(laba)}</p>
         </Card>
         <Card>
           <p className="text-sm text-ink-soft">Hasil hari ini</p>
-          <p className="text-2xl font-bold">{fmtRp(hasil)}</p>
+          <p className="money text-2xl text-ink">{fmtRp(hasil)}</p>
         </Card>
       </div>
       <p className="text-sm text-ink-soft">Terjual hari ini: <b className="text-ink">{terjual} {state.products[0]?.unit ?? 'cup'}</b> · {batchHariIni} batch terjual hari ini</p>
@@ -56,7 +59,7 @@ export default function Home({ state, go }) {
               </li>
             ))}
           </ul>
-          <button onClick={() => go('stok')} className="mt-3 text-sm font-semibold text-warn underline">
+          <button onClick={() => go('stok')} className="mt-3 min-h-12 px-2 text-sm font-semibold text-warn underline">
             Lihat stok →
           </button>
         </Card>
@@ -75,11 +78,9 @@ export default function Home({ state, go }) {
 
       <Card>
         <p className="font-semibold">Batch terakhir</p>
-        {/* MINOR-1 (review ronde 3): laba per batch memakai modal PENUH batch,
-            sedangkan "Laba hari ini" hanya memakai modal cup yang terjual —
-            jadi batch yang belum habis bisa tampil minus padahal hari ini
-            untung. Cup yang belum terjual itu masih stok, bukan kerugian. */}
-        <p className="mt-1 text-xs text-ink-soft">Laba batch memakai modal penuh batch — yang belum terjual masih stok, bukan rugi.</p>
+        {recent.some((b) => remainingUnits(b) > 0) && (
+          <p className="mt-1 text-xs text-ink-soft">Laba batch memakai modal penuh batch — yang belum terjual masih stok, bukan rugi.</p>
+        )}
         {recent.length === 0 ? (
           <p className="mt-2 text-sm text-ink-soft">Belum ada batch. Mulai dari Produksi.</p>
         ) : (
@@ -99,13 +100,13 @@ export default function Home({ state, go }) {
                     {sisa > 0 ? (
                       <>
                         <p className="text-xs text-ink-soft">laba sejauh ini</p>
-                        <p className={`font-semibold ${batchProfit(b, state) >= 0 ? 'text-primary' : 'text-danger'}`}>
+                        <p className={`money ${batchProfit(b, state) >= 0 ? 'text-money-good' : 'text-money-bad'}`}>
                           {fmtRp(batchProfit(b, state))}
                         </p>
-                        <p className="text-[11px] text-ink-soft">sisa {sisa} {p?.unit ?? 'cup'} masih stok</p>
+                        <p className="text-xs text-ink-soft">sisa {sisa} {p?.unit ?? 'cup'} masih stok</p>
                       </>
                     ) : (
-                      <p className={`font-semibold ${batchProfit(b, state) >= 0 ? 'text-primary' : 'text-danger'}`}>
+                      <p className={`money ${batchProfit(b, state) >= 0 ? 'text-money-good' : 'text-money-bad'}`}>
                         laba {fmtRp(batchProfit(b, state))}
                       </p>
                     )}

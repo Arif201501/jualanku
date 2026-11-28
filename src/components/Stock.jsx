@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { fmtRp, fmtRpExact, uid } from '../lib/calc.js'
+import { fmtRp, fmtRpExact, nonNeg, uid } from '../lib/calc.js'
 import { Btn, Card, Field, Num, inputCls } from './ui.jsx'
 
 export default function Stock({ state, onSave }) {
@@ -15,10 +15,12 @@ export default function Stock({ state, onSave }) {
 
   function saveEdit() {
     if (!form.name.trim()) return
+    // Nilai negatif tidak pernah lolos: nonNeg(-5) = 0 (Number(-5)||0 = -5
+    // adalah bug lama — angka negatif itu truthy).
     onSave({
       ...state,
       ingredients: state.ingredients.map((i) =>
-        i.id === editing ? { ...i, name: form.name.trim(), unit: form.unit.trim() || 'unit', stock: Number(form.stock) || 0, minStock: Number(form.minStock) || 0, buyPrice: Number(form.buyPrice) || 0 } : i,
+        i.id === editing ? { ...i, name: form.name.trim(), unit: form.unit.trim() || 'unit', stock: nonNeg(form.stock), minStock: nonNeg(form.minStock), buyPrice: nonNeg(form.buyPrice) } : i,
       ),
     })
     setEditing(null)
@@ -28,7 +30,7 @@ export default function Stock({ state, onSave }) {
     if (!form.name.trim()) return
     onSave({
       ...state,
-      ingredients: [...state.ingredients, { id: uid(), name: form.name.trim(), unit: form.unit.trim() || 'unit', stock: Number(form.stock) || 0, minStock: Number(form.minStock) || 0, buyPrice: Number(form.buyPrice) || 0 }],
+      ingredients: [...state.ingredients, { id: uid(), name: form.name.trim(), unit: form.unit.trim() || 'unit', stock: nonNeg(form.stock), minStock: nonNeg(form.minStock), buyPrice: nonNeg(form.buyPrice) }],
     })
     setAdding(false)
     setForm({ name: '', unit: 'gram', stock: 0, minStock: 0, buyPrice: 0 })

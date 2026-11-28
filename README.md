@@ -9,12 +9,13 @@ tersimpan lokal di perangkat (localStorage), bisa di-install sebagai PWA.
 ## Fitur
 
 - **Beranda** — ringkasan hari ini: produksi, terjual, laba
-- **Produksi** — catat batch produksi (modal, hasil, tanggal)
-- **Jualan** — catat penjualan harian
+- **Produksi** — catat batch produksi (modal, hasil, tanggal) — per batch utuh
+- **Jualan** — catat penjualan harian + edit/hapus penjualan per batch
 - **Stok** — stok bahan baku dengan pengingat restock
-- **Laba** — laporan laba per hari / 7 hari terakhir + ekspor JSON & CSV
-- **Pengaturan** — ganti produk, muat data demo, reset data demo, hapus semua data
-- **Offline / PWA** — service worker + manifest, bisa di-install di HP
+- **Laba** — laporan laba per hari / 7 hari terakhir + daftar semua batch + ekspor JSON & CSV
+- **Agen** — chat pencatatan: ketik "Jual 4 cup" / "Beli kedelai 1 kg 25 ribu" / "Laba hari ini berapa?" — parser deterministik offline, tanpa API key
+- **Setelan** — ganti produk, Mode AI Live (opsional, key sendiri), muat data demo, hapus semua data
+- **Offline / PWA** — service worker + manifest + screenshot Rich Install UI, bisa di-install di HP
 
 ## Produk default: Kembang Tahu (resep jualan 10 cup)
 
@@ -75,12 +76,12 @@ cara membuat (ketuk untuk membuka). Tidak ada fitur yang dibuang.
 - **State awal KOSONG**: pertama dibuka, aplikasi tidak punya batch dan tidak
   punya penjualan — laba Rp0 di semua tempat sampai bos mencatat produksi dan
   penjualan beneran.
-- **Data demo** hanya dimuat lewat tombol **"Muat data demo"** di Pengaturan
+- **Data demo** hanya dimuat lewat tombol **"Muat data demo"** di Setelan
   (2 batch 10 cup: kemarin laku 10, 2 hari lalu laku 6; laba 7 hari Rp40.398,
   hasil Rp80.000, 16 unit). Selama data demo aktif, Beranda dan Laba
   menampilkan penanda **"DATA DEMO"** supaya tidak disangka penjualan beneran.
-  "Reset data demo" memuat ulang contoh yang sama; "Hapus semua data"
-  mengembalikan aplikasi ke state awal yang kosong.
+  "Hapus semua data (kembali kosong)" mengembalikan aplikasi ke state awal
+  yang kosong (laba Rp0).
 - Perangkat yang masih menyimpan state lama v1.0 (bahan "Susu", harga lama
   yang salah) otomatis dimigrasi ke state awal yang kosong saat dibuka.
 
@@ -109,6 +110,61 @@ cara membuat (ketuk untuk membuka). Tidak ada fitur yang dibuang.
   sehingga snapshot komponen itu = Rp0 — batch yang dibuat sesudah
   perbaikan ini tidak kena batas ini karena snapshot ditulis saat produksi.
 
+## Yang baru di v2.0.0 (28 Nov 2026)
+
+- **Tab Agen (ke-7)** — chat pencatatan Bahasa Indonesia sehari-hari.
+  Parser deterministik + offline (`src/lib/agent.js`): intent enum tertutup
+  (jual, beli, produksi, stok, tanya, unknown) + skor confidence. Confidence
+  < 0,7 → tanya klarifikasi sekali (tanpa mencatat apa pun), sesudah itu
+  fallback "aku belum paham" + contoh. Tidak pernah menebak nama barang:
+  "gula" saja → ditanya gula merah atau gula pasir. Kenali angka terbilang
+  ("empat puluh dua ribu" = Rp42.000), "1,5 kg", "25 ribu". Perintah mencatat
+  menulis ke store yang sama dengan tab lain; pertanyaan dijawab dari data
+  nyata. Riwayat chat tersimpan lokal (di state yang sama, key `jualanku.v1`).
+- **Mode AI Live (opsional, BYO-key)** — di Setelan, bos menempel key gratisnya
+  sendiri (OpenRouter / Gemini). Key hanya di `localStorage` HP bos
+  (`jualanku.llm`) — tidak pernah masuk repo/bundle/kode. Tanpa key, chat
+  tetap jalan penuh offline. LLM hanya dipakai kalau parser tidak paham, dan
+  hanya boleh menjawab dari ringkasan angka nyata. Pola meniru WarungKu AI
+  (`parser.js` + `engine.js` + `llm.js`) — hanya polanya, tanpa data demo
+  WarungKu. Ada tombol "Tes koneksi" + "Coba lagi" kalau gagal.
+- **Produksi per batch utuh** — tidak ada lagi skala linear mentah (1 cup →
+  GDL 0,4 g, gas 0,1 batch). Produksi dihitung per batch penuh (10 cup):
+  gas 1 per batch, GDL 4 g per batch. "Produksi 5 cup" ditolak dengan pesan
+  polos + saran batch terdekat. Takaran manual divalidasi: gas harus bilangan
+  bulat, GDL minimal 1 g, tidak ada yang negatif.
+- **Angka negatif ditolak di semua input** (`nonNeg()` di `calc.js` + clamp
+  di komponen `Num`): stok/harga/takaran tidak pernah minus.
+- **Edit/hapus penjualan + hapus batch** — riwayat penjualan per batch di
+  Jualan (edit jumlah/harga, hapus dengan konfirmasi); hapus batch di Laba
+  (hanya kalau belum ada yang terjual — bahannya dikembalikan ke stok).
+- **Tombol demo jujur** — "Reset data demo" yang menyesatkan (isinya sama
+  dengan "Muat data demo") dihapus; tersisa "Muat data demo" (ganti data
+  dengan contoh) dan "Hapus semua data (kembali kosong)".
+- **Service worker v2 (non-atomik)** — shell kritis tetap `addAll`; screenshot
+  PWA di-cache satu per satu dengan `.catch` + log, jadi satu aset gagal
+  tidak mematikan offline. `CACHE_VERSION` naik ke `jualanku-v2`.
+- **CSV jujur** — bagian batch hanya berisi total (hasil/modal/laba), tanpa
+  kolom harga per unit yang menyesatkan; harga per penjualan ada di bagian
+  tersendiri, satu baris per penjualan.
+- **Manifest Rich Install UI** — 3 screenshot asli aplikasi (2 narrow
+  780×1688 + 1 wide 1280×720) + `description`.
+- **Desain (standar riset Keenable Q5)** — tombol min 48×48 px (aksi utama
+  56 px), angka uang kontras target WCAG AAA 7:1 (warna `primary-deep` /
+  `money-good` / `money-bad`), body tidak di bawah 12 px, loading skeleton
+  saat AI Live menjawab, error spesifik + tombol "Coba lagi", empty state
+  menjelaskan langkah berikutnya + satu CTA. Label tab ke-7 "Setelan"
+  (judul halaman tetap "Pengaturan") supaya 7 tab muat di layar HP 390 px.
+- **Pengujian** — 59 unit test (`npm test`, termasuk 29 test parser agen)
+  + 64 cek E2E di viewport HP 390×844 (Chromium headless): chat, produksi,
+  jualan, stok, laba, setelan, reload offline, PWA — semua lolos.
+
+Catatan riset (tidak mengubah angka terkunci): Panel Harga Bapanas terbaru
+masih Rp12.073/kg untuk kedelai (28 Nov 2026) — aplikasi TETAP memakai
+Rp24.400/kg dari tabel resep bos sampai bos mengonfirmasi. Standar GDL umum
+2,5–3,5 g/L; resep bos 2 g/L adalah varian lembut untuk kembang tahu —
+catatan ini ditambahkan di panduan teknik.
+
 ## Teknologi
 
 React 19 + Vite + Tailwind CSS 4. Tanpa backend, tanpa akun.
@@ -118,10 +174,10 @@ React 19 + Vite + Tailwind CSS 4. Tanpa backend, tanpa akun.
 ```bash
 npm install
 npm run dev        # dev server
-npm test           # 30 test (node --test)
+npm test           # 59 test (node --test)
 npm run build      # build produksi ke dist/ (+ isi precache SW)
 npm run preview    # pratinjau build produksi
-npm run scan-secrets  # pindai pola kredensial di source
+npm run scan-secrets  # pindai pola kredensial di source + bundle dist/
 ```
 
 ## Deploy

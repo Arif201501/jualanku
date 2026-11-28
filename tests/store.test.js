@@ -81,26 +81,29 @@ test('exportJson demo: JSON valid, memuat semua bagian state', () => {
   assert.ok(parsed.diekspor)
 })
 
-test('exportCsv demo: header + baris batch berisi modal/hasil/laba yang benar', () => {
+test('exportCsv demo: header batch tanpa harga per unit + bagian penjualan per penjualan', () => {
   const s = demoState()
   const csv = exportCsv(s)
   const lines = csv.split('\n')
-  assert.equal(lines[0], 'tanggal;produk;unit_dibuat;unit_terjual;harga_per_unit_rp;modal_rp;hasil_rp;laba_rp')
-  // Baris batch demo (urut seperti di state): batch1 lalu batch2.
+  // Bagian batch: total hasil/modal/laba — tanpa kolom harga per unit yang menyesatkan.
+  assert.equal(lines[0], 'tanggal;produk;unit_dibuat;unit_terjual;hasil_rp;modal_rp;laba_rp')
   const row1 = lines[1].split(';')
   assert.equal(row1[1], 'Kembang Tahu')
   assert.equal(row1[2], '10') // unit_dibuat
   assert.equal(row1[3], '10') // unit_terjual
-  assert.equal(row1[4], '5000') // harga per unit
+  assert.equal(row1[4], '50000') // hasil
   assert.equal(row1[5], '24751') // modal
-  assert.equal(row1[6], '50000') // hasil
-  assert.equal(row1[7], '25249') // laba
+  assert.equal(row1[6], '25249') // laba
   const row2 = lines[2].split(';')
   assert.equal(row2[2], '10')
   assert.equal(row2[3], '6')
+  assert.equal(row2[4], '30000')
   assert.equal(row2[5], '24751')
-  assert.equal(row2[6], '30000')
-  assert.equal(row2[7], '5249')
+  assert.equal(row2[6], '5249')
+  // Bagian penjualan: tiap penjualan membawa harga SAAT penjualan itu.
+  assert.ok(csv.includes('tanggal_penjualan;produk;unit_terjual;harga_per_unit_rp;total_penjualan_rp'))
+  assert.ok(csv.includes(';Kembang Tahu;10;5000;50000'))
+  assert.ok(csv.includes(';Kembang Tahu;6;5000;30000'))
   // Bagian bahan ada dan memuat stok demo.
   assert.ok(csv.includes('\n\nbahan;satuan;stok;stok_minimum;harga_beli_rp'))
   assert.ok(csv.includes('Kedelai;gram;500;250;24.4'))
