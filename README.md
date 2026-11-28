@@ -76,13 +76,38 @@ cara membuat (ketuk untuk membuka). Tidak ada fitur yang dibuang.
   punya penjualan — laba Rp0 di semua tempat sampai bos mencatat produksi dan
   penjualan beneran.
 - **Data demo** hanya dimuat lewat tombol **"Muat data demo"** di Pengaturan
-  (2 batch 10 cup: kemarin laku 10, 2 hari lalu laku 6; laba 7 hari Rp30.498,
+  (2 batch 10 cup: kemarin laku 10, 2 hari lalu laku 6; laba 7 hari Rp40.398,
   hasil Rp80.000, 16 unit). Selama data demo aktif, Beranda dan Laba
   menampilkan penanda **"DATA DEMO"** supaya tidak disangka penjualan beneran.
   "Reset data demo" memuat ulang contoh yang sama; "Hapus semua data"
   mengembalikan aplikasi ke state awal yang kosong.
 - Perangkat yang masih menyimpan state lama v1.0 (bahan "Susu", harga lama
   yang salah) otomatis dimigrasi ke state awal yang kosong saat dibuka.
+
+## Snapshot modal & tanggal penjualan (perbaikan KRITIS review ronde 2, 28 Nov 2026)
+
+- **Modal batch di-snapshot saat produksi.** Tiap baris bahan di batch
+  menyimpan `buyPrice` saat batch itu dibuat (`Produce.jsx` →
+  `snapshotUsage()` di `calc.js`; `batchCost()` memakai snapshot itu).
+  Edit harga beli di Stok atau hapus bahan sesudahnya TIDAK mengubah modal
+  atau laba batch yang sudah ada. Harga beli live hanya dipakai sebagai
+  fallback untuk batch lama yang belum punya snapshot.
+- **Setiap penjualan punya tanggal.** `Sell.jsx` mencatat
+  `{units, price, date}` dengan tanggal hari pencatatan. Laba, hasil, dan
+  unit terjual harian (Beranda, Laba, grafik 7 hari, rincian per hari)
+  dihitung dari **tanggal penjualan**, bukan tanggal batch dibuat — batch
+  dibuat kemarin yang laku hari ini masuk ke "hari ini". Modal harian =
+  modal per unit terjual (modal batch snapshot ÷ unit dibuat) × unit terjual
+  hari itu; batch yang dibuat tapi belum terjual tidak membebani laba hari
+  itu. Laba per batch seumur hidup (`batchProfit` = hasil − modal penuh)
+  tidak berubah.
+- **Migrasi data lama** (`migrateState()` di `store.js`, jalan otomatis di
+  `loadState()`, idempotent): batch lama tanpa snapshot diisi `buyPrice`
+  dari harga beli bahan **saat migrasi**; penjualan lama tanpa `date`
+  memakai tanggal batch-nya. Batas yang diketahui: kalau bahannya sudah
+  dihapus dari Stok sebelum migrasi, harganya tidak bisa diketahui lagi
+  sehingga snapshot komponen itu = Rp0 — batch yang dibuat sesudah
+  perbaikan ini tidak kena batas ini karena snapshot ditulis saat produksi.
 
 ## Teknologi
 
@@ -93,7 +118,7 @@ React 19 + Vite + Tailwind CSS 4. Tanpa backend, tanpa akun.
 ```bash
 npm install
 npm run dev        # dev server
-npm test           # 22 test (node --test)
+npm test           # 29 test (node --test)
 npm run build      # build produksi ke dist/ (+ isi precache SW)
 npm run preview    # pratinjau build produksi
 npm run scan-secrets  # pindai pola kredensial di source

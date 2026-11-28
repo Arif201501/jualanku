@@ -39,12 +39,39 @@ export function productById(state, id) {
   return state.products.find((p) => p.id === id)
 }
 
-/** Modal satu batch = Σ usage.qty × ingredient.buyPrice. */
+/** Modal satu batch = Σ usage.qty × harga beli SNAPSHOT batch itu.
+ *  Setiap baris usage menyimpan `buyPrice` saat batch diproduksi (lihat
+ *  Produce.jsx + migrateState di store.js). Harga beli live di Stok HANYA
+ *  dipakai sebagai fallback untuk batch lama yang belum punya snapshot —
+ *  jadi edit harga beli / hapus bahan TIDAK PERNAH mengubah modal batch
+ *  yang sudah ada (KRITIS-1 review ronde 2). */
 export function batchCost(batch, state) {
   return (batch.usage || []).reduce((sum, u) => {
-    const ing = ingredientById(state, u.ingredientId)
-    return sum + (Number(u.qty) || 0) * (ing ? Number(ing.buyPrice) || 0 : 0)
+    const snapshot = Number(u.buyPrice)
+    const price = Number.isFinite(snapshot) && snapshot >= 0
+      ? snapshot
+      : (() => {
+        const ing = ingredientById(state, u.ingredientId)
+        return ing ? Number(ing.buyPrice) || 0 : 0
+      })()
+    return sum + (Number(u.qty) || 0) * price
   }, 0)
+}
+
+/** Modal per unit jadi satu batch (dari snapshot) — dipakai laba harian:
+ *  modal hari itu = modal per unit × unit terjual hari itu. */
+export function batchUnitCost(batch, state) {
+  const made = Number(batch.unitsMade) || 0
+  if (made <= 0) return 0
+  return batchCost(batch, state) / made
+}
+
+/** Baris usage + harga beli snapshot untuk batch baru (dipakai Produce.jsx). */
+export function snapshotUsage(usage, state) {
+  return (usage || []).map((u) => {
+    const ing = ingredientById(state, u.ingredientId)
+    return { ingredientId: u.ingredientId, qty: Number(u.qty) || 0, buyPrice: ing ? Number(ing.buyPrice) || 0 : 0 }
+  })
 }
 
 /** Hasil jualan satu batch = Σ penjualan (sales ledger).
@@ -67,16 +94,48 @@ export function batchesOn(state, dateStr) {
   return state.batches.filter((b) => b.date === dateStr)
 }
 
+/** Penjualan yang terjadi pada tanggal tertentu (KRITIS-2 review ronde 2).
+ *  Setiap penjualan punya `date` sendiri; penjualan lama tanpa date memakai
+ *  tanggal batch-nya (fallback, lihat migrateState di store.js). Batch lama
+ *  tanpa ledger penjualan (hanya unitsSold) juga diatribusikan ke tanggal
+ *  batch-nya. Mengembalikan [{ batch, units, price }]. */
+export function salesOnDate(state, dateStr) {
+  const out = []
+  for (const b of state.batches) {
+    if (Array.isArray(b.sales) && b.sales.length > 0) {
+      for (const s of b.sales) {
+        if ((s.date || b.date) === dateStr) {
+          out.push({ batch: b, units: Number(s.units) || 0, price: Number(s.price) || 0 })
+        }
+      }
+    } else if ((Number(b.unitsSold) || 0) > 0 && b.date === dateStr) {
+      out.push({ batch: b, units: Number(b.unitsSold), price: Number(b.price) || 0 })
+    }
+  }
+  return out
+}
+
+/** Laba hari itu = hasil penjualan hari itu − modal unit terjual hari itu.
+ *  Modal per unit = modal batch (snapshot, KRITIS-1) ÷ unit dibuat.
+ *  Batch yang dibuat tapi belum terjual TIDAK membebani laba hari itu. */
 export function dailyProfit(state, dateStr) {
-  return batchesOn(state, dateStr).reduce((s, b) => s + batchProfit(b, state), 0)
+  const sales = salesOnDate(state, dateStr)
+  const revenue = sales.reduce((s, e) => s + e.units * e.price, 0)
+  const cost = sales.reduce((s, e) => s + e.units * batchUnitCost(e.batch, state), 0)
+  return Math.round(revenue - cost)
 }
 
 export function dailyRevenue(state, dateStr) {
-  return batchesOn(state, dateStr).reduce((s, b) => s + batchRevenue(b), 0)
+  return salesOnDate(state, dateStr).reduce((s, e) => s + e.units * e.price, 0)
 }
 
 export function dailyUnitsSold(state, dateStr) {
-  return batchesOn(state, dateStr).reduce((s, b) => s + (Number(b.unitsSold) || 0), 0)
+  return salesOnDate(state, dateStr).reduce((s, e) => s + e.units, 0)
+}
+
+/** Modal (snapshot) dari unit yang terjual pada tanggal tertentu. */
+export function dailyCost(state, dateStr) {
+  return salesOnDate(state, dateStr).reduce((s, e) => s + e.units * batchUnitCost(e.batch, state), 0)
 }
 
 /** Ringkasan 7 hari terakhir (termasuk hari ini), urut tanggal naik. */
@@ -90,7 +149,9 @@ export function last7Days(state) {
       profit: dailyProfit(state, date),
       revenue: dailyRevenue(state, date),
       unitsSold: dailyUnitsSold(state, date),
-      batches: batchesOn(state, date).length,
+      // Jumlah batch yang ADA PENJUALAN pada tanggal itu (bukan batch dibuat
+      // tanggal itu) — konsisten dengan hitungan harian berbasis tanggal jual.
+      batches: new Set(salesOnDate(state, date).map((e) => e.batch.id)).size,
     })
   }
   return out

@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { batchRevenue, fmtDate, fmtRp, productById, remainingUnits } from '../lib/calc.js'
+import { batchRevenue, fmtDate, fmtRp, productById, remainingUnits, todayStr } from '../lib/calc.js'
 import { Btn, Card, Field, NextStep, Num, inputCls } from './ui.jsx'
 
 export default function Sell({ state, onSave, go }) {
@@ -32,7 +32,9 @@ export default function Sell({ state, onSave, go }) {
     if (!harga || harga <= 0) { setError('Harga per cup harus lebih dari 0.'); return }
     // Catat penjualan ke ledger batch (units × harga saat itu) supaya hasil
     // penjualan lama tidak ikut berubah kalau harga jual berikutnya beda.
-    const sales = [...(batch.sales ?? []), { units: jumlah, price: harga }]
+    // Setiap penjualan membawa tanggalnya sendiri (KRITIS-2): laba/terjual
+    // harian dihitung dari TANGGAL PENJUALAN, bukan tanggal batch dibuat.
+    const sales = [...(batch.sales ?? []), { units: jumlah, price: harga, date: todayStr() }]
     onSave({ ...batch, unitsSold: (Number(batch.unitsSold) || 0) + jumlah, sales })
     setDone(`Tercatat: ${jumlah} ${product?.unit ?? ''} ${product?.name ?? ''} × ${fmtRp(harga)} = ${fmtRp(jumlah * harga)}.`)
     setUnits('')

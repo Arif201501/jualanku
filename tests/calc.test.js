@@ -5,13 +5,14 @@
 //     gula merah 150×25=3750; gula pasir 5×260=1300; jahe 150×28=4200;
 //     pandan 2×250=500; gas 1×2000=2000; cup 10×500=5000 → TOTAL Rp24.751
 //   batch demo 1 (10 cup, laku 10): hasil 10×5000=Rp50.000 → laba Rp25.249
-//   batch demo 2 (10 cup, laku 6):  hasil 6×5000=Rp30.000 → laba Rp5.249
-//   total laba 7 hari demo = 25249 + 5249 = Rp30.498; hasil 50000+30000; 16 unit.
+//   batch demo 2 (10 cup, laku 6):  hasil 6×5000=Rp30.000 → laba harian
+//   Rp15.149 (modal HANYA 6 unit terjual: 6×2475,1=Rp14.851 — lihat dailyProfit)
+//   total laba 7 hari demo = 25249 + 15149 = Rp40.398; hasil 50000+30000; 16 unit.
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {
-  batchCost, batchRevenue, batchProfit, dailyProfit, dailyRevenue,
-  dailyUnitsSold, last7Days, lowStock, remainingUnits, fmtRp, fmtRpExact, fmtDate, todayStr,
+  batchCost, batchRevenue, batchProfit, batchUnitCost, dailyCost, dailyProfit, dailyRevenue,
+  dailyUnitsSold, last7Days, lowStock, remainingUnits, salesOnDate, snapshotUsage, fmtRp, fmtRpExact, fmtDate, todayStr,
   availableIngredients,
 } from '../src/lib/calc.js'
 import { defaultState, emptyState, demoState } from '../src/lib/demo.js'
@@ -30,7 +31,7 @@ test('hasil batch demo 1 = Rp50.000; laba = Rp25.249', () => {
   assert.equal(batchProfit(b1, s), 25249)
 })
 
-test('hasil batch demo 2 (laku 6) = Rp30.000; laba = Rp5.249', () => {
+test('hasil batch demo 2 (laku 6) = Rp30.000; laba batch (seumur hidup) = Rp5.249', () => {
   assert.equal(batchRevenue(b2), 30000)
   assert.equal(batchProfit(b2, s), 5249)
 })
@@ -65,19 +66,21 @@ test('state awal KOSONG: tanpa batch, laba Rp0 di semua hari', () => {
   assert.equal(days.reduce((a, d) => a + d.revenue, 0), 0)
 })
 
-test('laba harian demo = jumlah laba batch di tanggal itu', () => {
-  assert.equal(dailyProfit(s, todayStr(-1)), 25249)
-  assert.equal(dailyProfit(s, todayStr(-2)), 5249)
-  assert.equal(dailyProfit(s, todayStr(0)), 0) // hari ini belum ada batch
+test('laba harian demo dihitung dari tanggal penjualan + modal unit terjual', () => {
+  assert.equal(dailyProfit(s, todayStr(-1)), 25249) // laku 10/10: 50000 − 24751
+  // Laku 6/10: hasil 30000 − modal 6 unit (6×2475,1=14850,6) = 15149,4 → 15149.
+  assert.equal(dailyProfit(s, todayStr(-2)), 15149)
+  assert.equal(dailyCost(s, todayStr(-2)), 6 * 2475.1)
+  assert.equal(dailyProfit(s, todayStr(0)), 0) // hari ini belum ada penjualan
   assert.equal(dailyRevenue(s, todayStr(-1)), 50000)
   assert.equal(dailyUnitsSold(s, todayStr(-2)), 6)
 })
 
-test('last7Days demo: 7 entri urut naik, laba total = 25249 + 5249', () => {
+test('last7Days demo: 7 entri urut naik, laba total = 25249 + 15149', () => {
   const days = last7Days(s)
   assert.equal(days.length, 7)
   assert.equal(days[0].date < days[6].date, true)
-  assert.equal(days.reduce((a, d) => a + d.profit, 0), 30498)
+  assert.equal(days.reduce((a, d) => a + d.profit, 0), 40398)
   assert.equal(days.reduce((a, d) => a + d.revenue, 0), 50000 + 30000)
   assert.equal(days.reduce((a, d) => a + d.unitsSold, 0), 16)
   assert.equal(days.find((d) => d.date === todayStr(-1)).profit, 25249)
@@ -143,4 +146,87 @@ test('availableIngredients (MINOR-2): filter bahan yang sudah ada di resep', () 
   // Resep null/undefined diperlakukan sebagai kosong.
   assert.equal(availableIngredients(ings, null).length, 9)
   assert.equal(availableIngredients([], fullRecipe).length, 0)
+})
+
+// ── KRITIS-1 (review ronde 2): snapshot modal batch ──
+test('KRITIS-1: edit harga beli / hapus bahan tidak mengubah modal+laba batch lama', () => {
+  const t = JSON.parse(JSON.stringify(demoState()))
+  // Harga kedelai naik 24,4 → 100; GDL dihapus dari Stok.
+  t.ingredients.find((i) => i.id === 'ing-kedelai').buyPrice = 100
+  t.ingredients = t.ingredients.filter((i) => i.id !== 'ing-gdl')
+  const tb1 = t.batches.find((b) => b.id === 'batch-demo-1')
+  const tb2 = t.batches.find((b) => b.id === 'batch-demo-2')
+  // Modal tetap dari snapshot: 24751 (bukan 250×100+... dan bukan 24751−1400).
+  assert.equal(batchCost(tb1, t), 24751)
+  assert.equal(batchCost(tb2, t), 24751)
+  assert.equal(batchProfit(tb1, t), 25249)
+  assert.equal(batchProfit(tb2, t), 5249)
+  // Bukti banding: tanpa snapshot, harga baru akan mengubah modal.
+  const liveCost = tb1.usage.reduce((sum, u) => {
+    const ing = t.ingredients.find((i) => i.id === u.ingredientId)
+    return sum + (Number(u.qty) || 0) * (ing ? Number(ing.buyPrice) || 0 : 0)
+  }, 0)
+  assert.notEqual(liveCost, 24751) // 250×100 + 0 (GDL hilang) + sisanya
+  assert.equal(liveCost, 250 * 100 + 3 * 167 + 150 * 25 + 5 * 260 + 150 * 28 + 2 * 250 + 1 * 2000 + 10 * 500)
+})
+
+test('KRITIS-1: snapshotUsage menangkap harga beli saat produksi; batchCost fallback live untuk usage lama tanpa snapshot', () => {
+  const snap = snapshotUsage([{ ingredientId: 'ing-kedelai', qty: 250 }], s)
+  assert.deepEqual(snap, [{ ingredientId: 'ing-kedelai', qty: 250, buyPrice: 24.4 }])
+  // Usage lama tanpa buyPrice tetap dihitung dari harga live (dipakai migrasi).
+  assert.equal(batchCost({ usage: [{ ingredientId: 'ing-kedelai', qty: 250 }] }, s), 6100)
+  assert.equal(batchUnitCost(b1, s), 2475.1)
+})
+
+// ── KRITIS-2 (review ronde 2): tanggal penjualan ──
+function batchKemarinTerjualHariIni(saleDate) {
+  const st = emptyState()
+  st.batches = [{
+    id: 'b-uji',
+    productId: 'prod-kembang-tahu',
+    date: todayStr(-1),
+    usage: JSON.parse(JSON.stringify(b1.usage)), // snapshot Rp24.751
+    unitsMade: 10,
+    unitsSold: 4,
+    price: 5000,
+    sales: [{ units: 4, price: 5000, date: saleDate }],
+  }]
+  return st
+}
+
+test('KRITIS-2: batch dibuat kemarin, laku hari ini → masuk "hari ini", bukan kemarin', () => {
+  const st = batchKemarinTerjualHariIni(todayStr())
+  assert.equal(dailyUnitsSold(st, todayStr()), 4)
+  assert.equal(dailyRevenue(st, todayStr()), 20000)
+  // Laba hari ini = 20000 − 4×2475,1 = 10099,6 → 10100.
+  assert.equal(dailyProfit(st, todayStr()), 10100)
+  assert.equal(dailyUnitsSold(st, todayStr(-1)), 0)
+  assert.equal(dailyRevenue(st, todayStr(-1)), 0)
+  assert.equal(dailyProfit(st, todayStr(-1)), 0)
+  const days = last7Days(st)
+  assert.equal(days.find((d) => d.date === todayStr()).unitsSold, 4)
+  assert.equal(days.find((d) => d.date === todayStr()).batches, 1)
+  assert.equal(days.find((d) => d.date === todayStr(-1)).unitsSold, 0)
+  assert.equal(days.find((d) => d.date === todayStr(-1)).batches, 0)
+  assert.equal(salesOnDate(st, todayStr()).length, 1)
+})
+
+test('KRITIS-2: penjualan lama tanpa date memakai tanggal batch (fallback)', () => {
+  const st = batchKemarinTerjualHariIni(undefined)
+  st.batches[0].sales = [{ units: 4, price: 5000 }] // tanpa date
+  assert.equal(dailyUnitsSold(st, todayStr(-1)), 4)
+  assert.equal(dailyRevenue(st, todayStr(-1)), 20000)
+  assert.equal(dailyUnitsSold(st, todayStr()), 0)
+  assert.equal(dailyRevenue(st, todayStr()), 0)
+})
+
+test('KRITIS-2: batch tanpa ledger penjualan tetap dihitung di tanggal batch', () => {
+  const st = emptyState()
+  st.batches = [{
+    id: 'b-legacy', productId: 'prod-kembang-tahu', date: todayStr(-2),
+    usage: JSON.parse(JSON.stringify(b1.usage)), unitsMade: 10, unitsSold: 3, price: 5000,
+  }]
+  assert.equal(dailyUnitsSold(st, todayStr(-2)), 3)
+  assert.equal(dailyRevenue(st, todayStr(-2)), 15000)
+  assert.equal(dailyProfit(st, todayStr(-2)), Math.round(15000 - 3 * 2475.1))
 })

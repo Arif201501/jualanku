@@ -91,8 +91,14 @@ export function emptyState() {
  * Data demo — HANYA dimuat lewat tombol "Muat data demo" di Pengaturan.
  * Dua batch 10 cup (kemarin laku 10, 2 hari lalu laku 6), harga Rp5.000/cup.
  * Batch 10 cup: modal Rp24.751 → hasil 10×5000 = Rp50.000 → laba Rp25.249.
- * Batch 10 cup laku 6: modal Rp24.751 → hasil 6×5000 = Rp30.000 → laba Rp5.249.
+ * Batch 10 cup laku 6: hasil 6×5000 = Rp30.000, modal unit terjual
+ * 6×Rp2.475,1 = Rp14.851 → laba harian Rp15.149 (modal HANYA untuk unit
+ * yang terjual — lihat dailyProfit di calc.js). Laba 7 hari demo =
+ * 25249 + 15149 = Rp40.398; hasil Rp80.000; 16 unit.
  * Stok demo = stok awal − pemakaian kedua batch (kedelai 1000−500=500, dst).
+ * Batch demo sudah membawa snapshot harga beli + tanggal penjualan
+ * (KRITIS-1/KRITIS-2 review ronde 2) supaya angkanya tidak berubah kalau
+ * harga beli di Stok diedit sesudah demo dimuat.
  */
 export function demoState() {
   const s = baseState()
@@ -113,21 +119,23 @@ export function demoState() {
       id: 'batch-demo-1',
       productId: 'prod-kembang-tahu',
       date: todayStr(-1),
-      usage: RECIPE_10_CUP.map((r) => ({ ...r })),
+      // Snapshot harga beli saat batch dibuat (KRITIS-1).
+      usage: RECIPE_10_CUP.map((r) => ({ ...r, buyPrice: STARTER_INGREDIENTS.find((i) => i.id === r.ingredientId).buyPrice })),
       unitsMade: 10,
       unitsSold: 10,
       price: 5000,
-      sales: [{ units: 10, price: 5000 }],
+      // Tanggal penjualan = tanggal batch (KRITIS-2).
+      sales: [{ units: 10, price: 5000, date: todayStr(-1) }],
     },
     {
       id: 'batch-demo-2',
       productId: 'prod-kembang-tahu',
       date: todayStr(-2),
-      usage: RECIPE_10_CUP.map((r) => ({ ...r })),
+      usage: RECIPE_10_CUP.map((r) => ({ ...r, buyPrice: STARTER_INGREDIENTS.find((i) => i.id === r.ingredientId).buyPrice })),
       unitsMade: 10,
       unitsSold: 6,
       price: 5000,
-      sales: [{ units: 6, price: 5000 }],
+      sales: [{ units: 6, price: 5000, date: todayStr(-2) }],
     },
   ]
   return s

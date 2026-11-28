@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react'
-import { fmtRp, ingredientById, productById, todayStr, uid } from '../lib/calc.js'
+import { fmtRp, ingredientById, productById, snapshotUsage, todayStr, uid } from '../lib/calc.js'
 import { Btn, Card, Field, NextStep, Num, inputCls } from './ui.jsx'
 
 export default function Produce({ state, onSave, go }) {
@@ -52,7 +52,9 @@ export default function Produce({ state, onSave, go }) {
       id: uid(),
       productId,
       date,
-      usage: shownUsage.map((u) => ({ ingredientId: u.ingredientId, qty: Number(u.qty) || 0 })),
+      // Snapshot harga beli tiap bahan SAAT produksi (KRITIS-1): edit harga
+      // beli / hapus bahan sesudahnya tidak mengubah modal batch ini.
+      usage: snapshotUsage(shownUsage.map((u) => ({ ingredientId: u.ingredientId, qty: Number(u.qty) || 0 })), state),
       unitsMade: Number(unitsMade),
       unitsSold: 0,
       price: product.price,

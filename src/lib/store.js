@@ -18,11 +18,41 @@ export function loadState() {
       const parsed = JSON.parse(raw)
       if (parsed && Array.isArray(parsed.products) && Array.isArray(parsed.ingredients) && Array.isArray(parsed.batches)) {
         if (isLegacyState(parsed)) return defaultState()
-        return { ...parsed, demo: parsed.demo === true }
+        return { ...migrateState(parsed), demo: parsed.demo === true }
       }
     }
   } catch { /* abaikan, pakai data default */ }
   return defaultState()
+}
+
+/**
+ * Migrasi data lama (KRITIS-1 + KRITIS-2 review ronde 2, sekali jalan,
+ * idempotent — dipanggil loadState; state yang sudah termigrasi tidak berubah):
+ *  1. Batch tanpa snapshot harga beli di usage → isi `buyPrice` dari harga
+ *     beli bahan SAAT MIGRASI. Kalau bahannya sudah dihapus dari Stok,
+ *     harganya tidak bisa diketahui lagi → 0 (modal lama jadi Rp0 untuk
+ *     komponen itu — batas migrasi yang didokumentasikan, bukan dihitung
+ *     ulang sesudahnya; batch baru tidak kena ini karena snapshot-nya
+ *     ditulis saat produksi).
+ *  2. Penjualan tanpa `date` → pakai tanggal batch-nya.
+ * Batch/produk/bahan lain tidak disentuh.
+ */
+export function migrateState(state) {
+  const byId = new Map((state.ingredients || []).map((i) => [i.id, i]))
+  return {
+    ...state,
+    batches: (state.batches || []).map((b) => ({
+      ...b,
+      usage: (b.usage || []).map((u) => {
+        if (u.buyPrice !== undefined && u.buyPrice !== null) return u
+        const ing = byId.get(u.ingredientId)
+        return { ...u, buyPrice: ing ? Number(ing.buyPrice) || 0 : 0 }
+      }),
+      sales: Array.isArray(b.sales)
+        ? b.sales.map((s) => (s.date ? s : { ...s, date: b.date }))
+        : b.sales,
+    })),
+  }
 }
 
 export function saveState(state) {

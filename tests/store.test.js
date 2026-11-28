@@ -113,3 +113,44 @@ test('exportCsv: karakter ; dan baris baru di nama di-escape', () => {
   s.products[0].name = 'A;B\nC'
   assert.ok(!exportCsv(s).split('\n')[1].includes('A;B'))
 })
+
+// ── KRITIS-1 + KRITIS-2 (review ronde 2): migrasi data lama ──
+test('migrasi (c): batch lama tanpa snapshot + penjualan tanpa tanggal dimigrasi saat load', () => {
+  const lama = defaultState()
+  lama.batches = [{
+    id: 'batch-lama',
+    productId: 'prod-kembang-tahu',
+    date: '2026-11-27',
+    usage: [
+      { ingredientId: 'ing-kedelai', qty: 250 }, // tanpa buyPrice
+      { ingredientId: 'ing-gdl', qty: 4 },
+    ],
+    unitsMade: 10, unitsSold: 10, price: 5000,
+    sales: [{ units: 10, price: 5000 }], // tanpa date
+  }]
+  mem.set(STATE_KEY, JSON.stringify(lama))
+  const s = loadState()
+  const b = s.batches[0]
+  // Snapshot diisi dari harga beli saat migrasi.
+  assert.equal(b.usage.find((u) => u.ingredientId === 'ing-kedelai').buyPrice, 24.4)
+  assert.equal(b.usage.find((u) => u.ingredientId === 'ing-gdl').buyPrice, 350)
+  // Tanggal penjualan memakai tanggal batch.
+  assert.equal(b.sales[0].date, '2026-11-27')
+  // Migrasi idempotent: load kedua tidak mengubah apa pun.
+  assert.deepEqual(loadState(), s)
+  mem.delete(STATE_KEY)
+})
+
+test('migrasi (c): bahan yang sudah dihapus sebelum migrasi → buyPrice snapshot 0 (terdokumentasi)', () => {
+  const lama = defaultState()
+  lama.ingredients = lama.ingredients.filter((i) => i.id !== 'ing-gdl')
+  lama.batches = [{
+    id: 'batch-lama-2', productId: 'prod-kembang-tahu', date: '2026-11-27',
+    usage: [{ ingredientId: 'ing-gdl', qty: 4 }],
+    unitsMade: 10, unitsSold: 0, price: 5000, sales: [],
+  }]
+  mem.set(STATE_KEY, JSON.stringify(lama))
+  const s = loadState()
+  assert.equal(s.batches[0].usage[0].buyPrice, 0)
+  mem.delete(STATE_KEY)
+})
