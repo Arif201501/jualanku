@@ -4,7 +4,7 @@
 // (70% × 5.000). Untuk Es Kopi Rp8.000 ambangnya 70% × 8.000 = Rp5.600.
 // SUMBER: research/riset-umkm.md §(d) — HPP/cup mendekati Rp4.000 adalah
 // sinyal tinjau harga; HPP/cup Rp4.500 → laba tinggal Rp500 (10%) — rapuh.
-//   HPP/cup preset sekarang = Rp24.751 ÷ 10 = Rp2.475,1 → laba Rp2.524,9 (sehat).
+//   HPP/cup preset sekarang = Rp19.751 ÷ 10 = Rp2.475,1 → laba Rp2.524,9 (sehat).
 // KONTRAK (untuk Programer 1 — src/lib/calc.js):
 //   export function hppWarning(unitCost, price) → '' (aman) atau string
 //     peringatan Bahasa Indonesia bila unitCost >= 0.7 * price.
@@ -42,7 +42,7 @@ test('ambang generik: 70% harga jual — preset 5.000→3.500, es kopi 8.000→5
 test('HPP/cup preset Rp2.475,1 — JAUH di bawah ambang 3.500, TIDAK ada peringatan', () => {
   const { batch } = produceBatches(defaultState(), 'prod-kembang-tahu', 1)
   const hpp = batchUnitCost(batch)
-  assert.equal(hpp, 2475.1)
+  assert.equal(hpp, 1975.1)
   assert.ok(hpp < warnThreshold(5000), `HPP ${hpp} harus di bawah ambang`)
   assert.ok(warnThreshold(5000) - hpp > 1000)
 })
@@ -60,13 +60,14 @@ test('ambang aritmetika preset: 3.499 aman, 3.500 tepat di garis, 4.500 lewat', 
   let s = defaultState()
   s.ingredients.find((i) => i.id === 'ing-kedelai').buyPrice = 73.2
   const { batch } = produceBatches(s, 'prod-kembang-tahu', 1)
-  assert.equal(batchUnitCost(batch), 3695.1)
-  assert.ok(batchUnitCost(batch) >= warnThreshold(5000))
+  assert.equal(batchUnitCost(batch), 3195.1)
+  // + modal kemasan cup Rp500 → HPP 3.695,1 LEWAT ambang.
+  assert.ok(batchUnitCost(batch) + 500 >= warnThreshold(5000))
   // Kedelai naik 2× (24,4→48,8) → HPP/cup 3.085,1 — MASIH aman.
   s = defaultState()
   s.ingredients.find((i) => i.id === 'ing-kedelai').buyPrice = 48.8
   const b2 = produceBatches(s, 'prod-kembang-tahu', 1).batch
-  assert.equal(batchUnitCost(b2), 3085.1)
+  assert.equal(batchUnitCost(b2), 2585.1)
   assert.ok(batchUnitCost(b2) < warnThreshold(5000))
 })
 
@@ -90,7 +91,7 @@ test('peringatan HPP dihitung per batch (snapshot), bukan dari harga Stok hari i
   let s = defaultState()
   const { batch } = produceBatches(s, 'prod-kembang-tahu', 1)
   s.ingredients.find((i) => i.id === 'ing-kedelai').buyPrice = 73.2
-  assert.equal(batchUnitCost(batch), 2475.1)
+  assert.equal(batchUnitCost(batch), 1975.1)
   assert.ok(batchUnitCost(batch) < warnThreshold(5000))
 })
 

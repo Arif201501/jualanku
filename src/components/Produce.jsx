@@ -8,7 +8,7 @@
 
 import { useState } from 'react'
 import {
-  batchCost, fmtRp, fmtStock, ingredientById, isBatchCostIncomplete, recipeMode,
+  batchCost, fmtRp, fmtStock, ingredientById, isBatchCostIncomplete, productPackagings, recipeMode,
   scaleRecipe, snapshotUsage, todayStr, usageWarnings, validateUsage,
 } from '../lib/calc.js'
 import { recordBatch } from '../lib/store.js'
@@ -128,8 +128,10 @@ export default function Produce({ state, onSave, go }) {
           <Stepper value={batches} onChange={changeBatches} min={1} label="Jumlah batch" />
         </Field>
         <p className="mt-3 text-sm">
-          Jadi <b>{batches * size} {product.unit}</b> {product.name} · Harga jual{' '}
-          <b className="money">{fmtRp(product.price)}/{product.unit}</b>
+          Jadi <b>{batches * size} porsi</b> {product.name}
+          {productPackagings(product).length > 0
+            ? <> · {productPackagings(product).map((pk) => `${pk.name} ${fmtRp(pk.price)}`).join(' · ')}</>
+            : <> · Harga jual <b className="money">{fmtRp(product.price)}/{product.unit}</b></>}
         </p>
         {scaled.error && <div className="mt-2"><ErrorNote text={scaled.error} /></div>}
         {product.potongStokSaatJualan && (
@@ -189,10 +191,26 @@ export default function Produce({ state, onSave, go }) {
             Catatan takaran: {overrideWarnings.join(' ')}
           </p>
         )}
-        <p className="text-xs text-ink-soft">
-          Kalau laku semua: hasil {fmtRp(batches * size * product.price)} · laba{' '}
-          {fmtRp(batches * size * product.price - modal)}
-        </p>
+        {productPackagings(product).length > 0 ? (
+          <div className="text-xs text-ink-soft">
+            {productPackagings(product).map((pk) => {
+              const ing = pk.ingredientId ? ingredientById(state, pk.ingredientId) : null
+              const pkgCost = ing ? Number(ing.buyPrice) || 0 : 0
+              const hpp = modal / (batches * size) + pkgCost
+              return (
+                <p key={pk.id}>
+                  {pk.name} {fmtRp(pk.price)}: HPP {fmtRp(Math.round(hpp))}/porsi · laba {fmtRp(Math.round(Number(pk.price) - hpp))}/porsi
+                  {' '}· kalau laku semua hasil {fmtRp(batches * size * Number(pk.price))}, laba {fmtRp(Math.round(batches * size * (Number(pk.price) - hpp)))}
+                </p>
+              )
+            })}
+          </div>
+        ) : (
+          <p className="text-xs text-ink-soft">
+            Kalau laku semua: hasil {fmtRp(batches * size * product.price)} · laba{' '}
+            {fmtRp(batches * size * product.price - modal)}
+          </p>
+        )}
         {kurang.length > 0 && (
           <p className="mt-2 text-sm font-bold text-danger">
             Stok tidak cukup untuk {kurang.map((u) => ingredientById(state, u.ingredientId)?.name).join(', ')} — beli dulu di Stok.

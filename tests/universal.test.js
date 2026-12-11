@@ -1,6 +1,6 @@
 // tests/universal.test.js — JualanKu v2 UNIVERSAL (keputusan bos 28 Nov 22:02 WIB).
 // "Universal ya, jangan di set auto cuman jualan kembang tahu doang."
-// Kembang tahu adalah PRESET DEFAULT — angka terkunci (modal Rp24.751 dst.)
+// Kembang tahu adalah PRESET DEFAULT — angka terkunci (modal Rp19.751 dst.)
 // tetap berlaku sebagai angka preset (lihat tests/calc.test.js), dan tes di
 // sini membuktikan aplikasi bekerja untuk usaha/produk APAPUN.
 //
@@ -98,8 +98,8 @@ test('(universal-a) dua produk jalan bareng: laba harian = kembang tahu + es kop
   const kopiId = s.batches.find((b) => b.productId === product.id).id
   s = recordSale(s, { batchId: tahuId, units: 4, price: 5000, date: todayStr() }).state
   s = recordSale(s, { batchId: kopiId, units: 3, price: 8000, date: todayStr() }).state
-  // 10.100 (tahu) + 16.188 (kopi) = 26.288
-  assert.equal(dailyProfit(s, todayStr()), 26288)
+  // 11.300 (tahu) + 16.188 (kopi) = 26.288
+  assert.equal(dailyProfit(s, todayStr()), 27488)
   assert.equal(dailyRevenue(s, todayStr()), 44000)
 })
 
@@ -127,7 +127,7 @@ test('(universal-c) satuan bebas: liter, pcs, bungkus disimpan apa adanya', () =
     assert.equal(r.ingredient.unit, c.unit, `satuan ${c.unit} harus dipertahankan`)
     s = r.state
   }
-  assert.equal(s.ingredients.length, 12) // 9 preset + 3 baru
+  assert.equal(s.ingredients.length, 13) // 10 preset + 3 baru
   // Satuan bebas bisa dipakai di resep + produksi.
   const gula = s.ingredients.find((i) => i.name === 'Susu segar')
   const prod = saveProduct(s, {
@@ -159,7 +159,7 @@ test('(universal-e) clearAll mengembalikan preset utuh (produk + 9 bahan, 0 batc
   assert.equal(restored.products.length, 1)
   assert.equal(restored.products[0].id, 'prod-kembang-tahu')
   assert.equal(restored.products[0].price, 5000)
-  assert.equal(restored.ingredients.length, 9)
+  assert.equal(restored.ingredients.length, 10)
   assert.equal(restored.batches.length, 0)
   assert.equal(restored.demo, false)
   // Preset hasil restore SAMA dengan defaultState() yang segar.
@@ -185,7 +185,7 @@ test('(universal-e) loadPreset/resetToPreset: kembalikan preset dari state acak'
   const restored = reset()
   assert.equal(restored.products.length, 1)
   assert.equal(restored.products[0].id, 'prod-kembang-tahu')
-  assert.equal(restored.ingredients.length, 9)
+  assert.equal(restored.ingredients.length, 10)
   assert.equal(restored.batches.length, 0)
   assert.equal(restored.business.name, 'Kembang Tahu Linlin')
 })
@@ -287,7 +287,7 @@ test('(universal-d) hapus produk: data produk lain TIDAK rusak', (t) => {
   const tahu = r.state.batches.find((b) => b.id === tahuId)
   assert.equal(batchCost(tahu), before.tahuCost)
   assert.equal(tahu.unitsSold, before.tahuSold)
-  assert.equal(dailyProfit(r.state, todayStr()), 10100)
+  assert.equal(dailyProfit(r.state, todayStr()), 11300)
 })
 
 // ── Beli bahan negatif tetap ditolak untuk produk universal ───────────

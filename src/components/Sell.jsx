@@ -7,7 +7,7 @@
 // produk yang dijual (bukan hardcode satu produk).
 
 import { useLayoutEffect, useRef, useState } from 'react'
-import { defaultProduct, fmtDate, fmtRp, nonNeg, nonNegInt, productById, todayStr } from '../lib/calc.js'
+import { defaultProduct, fmtDate, fmtRp, ingredientById, nonNeg, nonNegInt, productById, productPackagings, todayStr } from '../lib/calc.js'
 import { download, deleteSale, editSale, getReadyUnits, recordSaleFifo } from '../lib/store.js'
 import { formatReceiptText, getBusiness, waLink } from '../lib/data.js'
 import { Btn, Card, ErrorNote, Field, NextStep, Num, OkNote, Stepper } from './ui.jsx'
@@ -58,48 +58,60 @@ export default function Sell({ state, onSave, go }) {
   const receivedNum = nonNeg(received)
   const change = receivedNum > 0 ? receivedNum - total : null
 
-  function addToCart(product, qty) {
+  const lineKey = (l) => `${l.productId}|${l.packagingId || ''}`
+  function addToCart(product, qty, packaging = null) {
     setError('')
     setDone('')
     const ready = readyForProduct(state, product.id)
-    const inCart = cart.find((l) => l.productId === product.id)?.qty || 0
+    const inCart = cart.filter((l) => l.productId === product.id).reduce((s, l) => s + l.qty, 0)
     if (inCart + qty > ready) {
       setError(`Sisa ${product.name} cuma ${ready} ${product.unit} — sudah ada ${inCart} ${product.unit} di keranjang.`)
       return
     }
+    if (packaging?.ingredientId) {
+      const ing = ingredientById(state, packaging.ingredientId)
+      const inCartPkg = cart.filter((l) => l.packagingId === packaging.id).reduce((s, l) => s + l.qty, 0)
+      if (ing && inCartPkg + qty > Number(ing.stock)) {
+        setError(`Stok kemasan ${packaging.name} cuma ${ing.stock} — tambah stoknya dulu di Stok.`)
+        return
+      }
+    }
+    const key = `${product.id}|${packaging?.id || ''}`
     setCart((c) => {
-      const line = c.find((l) => l.productId === product.id)
-      if (line) return c.map((l) => (l.productId === product.id ? { ...l, qty: l.qty + qty } : l))
-      return [...c, { productId: product.id, qty, price: product.price }]
+      const line = c.find((l) => lineKey(l) === key)
+      if (line) return c.map((l) => (lineKey(l) === key ? { ...l, qty: l.qty + qty } : l))
+      return [...c, { productId: product.id, packagingId: packaging?.id || null, packagingName: packaging?.name || '', qty, price: packaging ? Number(packaging.price) : product.price }]
     })
   }
 
-  function setLineQty(productId, qty) {
-    const product = productById(state, productId)
-    const ready = readyForProduct(state, productId)
+  function setLineQty(key, qty) {
+    const line = cart.find((l) => lineKey(l) === key)
+    const product = productById(state, line?.productId)
+    const ready = readyForProduct(state, line?.productId)
+    const others = cart.filter((l) => l.productId === line?.productId && lineKey(l) !== key).reduce((s, l) => s + l.qty, 0)
     const q = nonNegInt(qty)
-    if (q > ready) {
+    if (others + q > ready) {
       setError(`Sisa ${product?.name ?? 'produk'} cuma ${ready} ${product?.unit ?? 'unit'}.`)
       return
     }
     setError('')
     setCart((c) =>
       q <= 0
-        ? c.filter((l) => l.productId !== productId)
-        : c.map((l) => (l.productId === productId ? { ...l, qty: q } : l)),
+        ? c.filter((l) => lineKey(l) !== key)
+        : c.map((l) => (lineKey(l) === key ? { ...l, qty: q } : l)),
     )
   }
 
-  function setLinePrice(productId, price) {
+  function setLinePrice(key, price) {
     const p = nonNeg(price)
-    setCart((c) => c.map((l) => (l.productId === productId ? { ...l, price: p } : l)))
+    setCart((c) => c.map((l) => (lineKey(l) === key ? { ...l, price: p } : l)))
   }
 
   function buildReceipt(lines, paid, changeValue) {
     const stamp = new Date().toLocaleString('id-ID', { dateStyle: 'medium', timeStyle: 'short' })
     const items = lines.map((l) => {
       const p = productById(state, l.productId)
-      return `${l.qty} ${p?.unit ?? 'unit'} ${p?.name ?? ''} x ${fmtRp(l.price)} = ${fmtRp(l.qty * l.price)}`
+      return `${l.qty} ${p?.unit ?? 'unit'} ${p?.name ?? ''}${l.packagingName ? ` (${l.packagingName})` : ''} x ${fmtRp(l.price)} = ${fmtRp(l.qty * l.price)}`
     })
     // B3: struk memakai template yang bisa diedit di Pengaturan (tanpa
     // watermark aplikasi — hanya nama usaha).
@@ -142,6 +154,7 @@ export default function Sell({ state, onSave, go }) {
         price: line.price,
         total: line.qty * line.price,
         bon,
+        packagingId: line.packagingId,
       })
       if (res.error) {
         setError(res.error)
@@ -291,37 +304,38 @@ export default function Sell({ state, onSave, go }) {
       <div className="space-y-3">
         {products.map((p) => {
           const ready = readyForProduct(state, p.id)
-          const inCart = cart.find((l) => l.productId === p.id)?.qty || 0
+          const inCart = cart.filter((l) => l.productId === p.id).reduce((s, l) => s + l.qty, 0)
+          const packagings = productPackagings(p)
           return (
             <Card key={p.id}>
-              <div className="flex items-start justify-between gap-2">
-                <div>
-                  <p className="text-lg font-bold">{p.name}</p>
-                  <p className="money text-xl font-bold text-ginger">
-                    {fmtRp(p.price)} <span className="text-sm font-bold text-ink-soft">/ {p.unit}</span>
-                  </p>
-                  <p className={`mt-0.5 text-sm font-bold ${ready === 0 ? 'text-danger' : ''}`}>
-                    {ready === 0 ? 'Habis — buat dulu' : `Sisa ${ready} ${p.unit} siap jual`}
-                    {inCart > 0 ? ` · ${inCart} di keranjang` : ''}
-                  </p>
-                </div>
-                <div className="w-40 shrink-0">
-                  <Stepper
-                    value={inCart}
-                    onChange={(v) => {
-                      if (v > inCart) addToCart(p, v - inCart)
-                      else setLineQty(p.id, v)
-                    }}
-                    min={0}
-                    max={ready}
-                    label={`Jumlah ${p.name}`}
-                  />
-                </div>
+              <div>
+                <p className="text-lg font-bold">{p.name}</p>
+                <p className="money text-xl font-bold text-ginger">
+                  {packagings.length > 0
+                    ? packagings.map((pk) => `${pk.name} ${fmtRp(pk.price)}`).join(' · ')
+                    : <>{fmtRp(p.price)} <span className="text-sm font-bold text-ink-soft">/ {p.unit}</span></>}
+                </p>
+                <p className={`mt-0.5 text-sm font-bold ${ready === 0 ? 'text-danger' : ''}`}>
+                  {ready === 0 ? 'Habis — buat dulu' : `Sisa ${ready} porsi siap jual`}
+                  {inCart > 0 ? ` · ${inCart} di keranjang` : ''}
+                </p>
+                {packagings.map((pk) => {
+                  const ing = pk.ingredientId ? ingredientById(state, pk.ingredientId) : null
+                  return ing ? (
+                    <p key={pk.id} className="text-sm text-ink-soft">Stok kemasan {pk.name}: {ing.stock}</p>
+                  ) : null
+                })}
               </div>
-              <div className="mt-3">
-                <Btn variant="secondary" disabled={ready === 0 || inCart >= ready} onClick={() => addToCart(p, 1)}>
-                  +1 {p.unit} — {fmtRp(p.price)}
-                </Btn>
+              <div className="mt-3 grid grid-cols-2 gap-2">
+                {packagings.length > 0 ? packagings.map((pk) => (
+                  <Btn key={pk.id} variant="secondary" disabled={ready === 0 || inCart >= ready} onClick={() => addToCart(p, 1, pk)}>
+                    +1 {pk.name} — {fmtRp(pk.price)}
+                  </Btn>
+                )) : (
+                  <Btn variant="secondary" disabled={ready === 0 || inCart >= ready} onClick={() => addToCart(p, 1)}>
+                    +1 {p.unit} — {fmtRp(p.price)}
+                  </Btn>
+                )}
               </div>
             </Card>
           )
@@ -340,12 +354,12 @@ export default function Sell({ state, onSave, go }) {
             {cart.map((l) => {
               const p = productById(state, l.productId)
               return (
-                <li key={l.productId} className="space-y-1 border-t border-line pt-2 first:border-0 first:pt-0">
+                <li key={lineKey(l)} className="space-y-1 border-t border-line pt-2 first:border-0 first:pt-0">
                   <div className="flex items-center justify-between gap-2">
-                    <p className="font-bold">{p?.name}</p>
+                    <p className="font-bold">{p?.name}{l.packagingName ? ` — ${l.packagingName}` : ''}</p>
                     <button
                       type="button"
-                      onClick={() => setCart(cart.filter((x) => x.productId !== l.productId))}
+                      onClick={() => setCart(cart.filter((x) => lineKey(x) !== lineKey(l)))}
                       className="min-h-12 min-w-12 rounded-full text-danger"
                       aria-label={`Hapus ${p?.name} dari keranjang`}
                     >
@@ -354,10 +368,10 @@ export default function Sell({ state, onSave, go }) {
                   </div>
                   <div className="flex items-center gap-3">
                     <div className="w-40 shrink-0">
-                      <Stepper value={l.qty} onChange={(v) => setLineQty(l.productId, v)} min={0} max={readyForProduct(state, l.productId)} label="Jumlah" />
+                      <Stepper value={l.qty} onChange={(v) => setLineQty(lineKey(l), v)} min={0} max={readyForProduct(state, l.productId)} label="Jumlah" />
                     </div>
                     <Field label={`Harga/${p?.unit ?? 'unit'} (Rp)`}>
-                      <Num value={l.price} onChange={(v) => setLinePrice(l.productId, v)} />
+                      <Num value={l.price} onChange={(v) => setLinePrice(lineKey(l), v)} />
                     </Field>
                   </div>
                   <p className="text-sm">
@@ -420,25 +434,27 @@ export default function Sell({ state, onSave, go }) {
               <p className="text-sm font-bold text-ink-soft">Total bayar · {totalQty} unit</p>
               <p className="money text-3xl font-bold text-ink">{fmtRp(total)}</p>
             </div>
-            <div className="flex gap-1">
-              <button
-                type="button"
-                onClick={() => setMethod('tunai')}
-                aria-pressed={method === 'tunai'}
-                className={`min-h-12 rounded-full px-4 text-sm font-bold ${method === 'tunai' ? 'bg-ginger text-white' : 'border-2 border-line bg-white text-ink'}`}
-              >
-                Tunai
-              </button>
-              <button
-                type="button"
-                onClick={() => setMethod('transfer')}
-                aria-pressed={method === 'transfer'}
-                className={`min-h-12 rounded-full px-4 text-sm font-bold ${method === 'transfer' ? 'bg-ginger text-white' : 'border-2 border-line bg-white text-ink'}`}
-              >
-                Transfer
-              </button>
+            <div className="flex flex-wrap justify-end gap-1">
+              {['tunai', 'transfer', 'dana'].map((m) => (
+                <button
+                  key={m}
+                  type="button"
+                  onClick={() => setMethod(m)}
+                  aria-pressed={method === m}
+                  className={`min-h-12 rounded-full px-4 text-sm font-bold ${method === m ? 'bg-ginger text-white' : 'border-2 border-line bg-white text-ink'}`}
+                >
+                  {m === 'dana' ? 'DANA' : m === 'tunai' ? 'Tunai' : 'Transfer'}
+                </button>
+              ))}
             </div>
           </div>
+          {method === 'dana' && (
+            <p className="mt-3 rounded-2xl bg-cream-deep p-3 text-sm font-bold text-ink">
+              {business.danaNumber
+                ? `Pembeli transfer ke DANA ${business.danaNumber} — cek masuknya di aplikasi DANA, lalu ketuk Bayar.`
+                : 'Nomor DANA belum diisi — isi dulu di Pengaturan → Profil usaha.'}
+            </p>
+          )}
           {method === 'tunai' && (
             <div className="mt-3">
               <Field label="Uang diterima (Rp)" hint={change !== null && receivedNum > 0 ? `Kembali: ${change < 0 ? 'kurang ' + fmtRp(-change) : fmtRp(change)}` : 'Kosongkan kalau pembeli bayar pas.'}>
@@ -496,7 +512,7 @@ export default function Sell({ state, onSave, go }) {
                     <div className="flex items-center justify-between gap-2">
                       <div>
                         <p className="font-medium">
-                          {fmtDate(sale.date || batch.date)} · {p?.name ?? ''} {sale.units} {p?.unit ?? 'unit'} × {fmtRp(sale.price)}
+                          {fmtDate(sale.date || batch.date)} · {p?.name ?? ''}{sale.packagingName ? ` (${sale.packagingName})` : ''} {sale.units} {p?.unit ?? 'unit'} × {fmtRp(sale.price)}
                           {sale.bon ? ' · BON' : ''}
                           {direct ? ' · jual langsung' : ''}
                         </p>

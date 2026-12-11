@@ -57,6 +57,9 @@ export function buildCatalog(state) {
   const products = (state?.products || []).map((p) => ({
     id: p.id, name: String(p.name || ''), unit: String(p.unit || ''),
     price: Number(p.price) || 0, batchSize: Number(p.batchSize) || 1,
+    packagings: (p.packagings || []).map((pk) => ({
+      id: pk.id, name: String(pk.name || pk.id), price: Number(pk.price) || 0,
+    })),
   }))
   const ingredients = (state?.ingredients || []).map((i) => ({
     id: i.id, name: String(i.name || ''), unit: String(i.unit || ''),
@@ -418,10 +421,14 @@ export function parseClause(clause, catalog = { products: [], ingredients: [] })
     if (Math.floor(qty) <= 0) {
       return unknown(clause, 'Jumlah yang dijual harus lebih dari 0 — tulis jumlah yang benar (mis. "Jual 4 cup").')
     }
+    const packaging = (product?.packagings || []).find((pk) =>
+      new RegExp(`\\b${pk.name.toLowerCase()}\\b`).test(text)) || null
     return {
       kind: 'sale',
       units: Math.floor(qty), money,
       productId: product?.id || null, productName: product?.name || '',
+      packagingId: packaging?.id || null, packagingName: packaging?.name || '',
+      packagingPrice: packaging?.price || null,
       raw: clause,
     }
   }

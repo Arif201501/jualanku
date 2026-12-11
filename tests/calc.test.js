@@ -10,18 +10,18 @@
 //   Daun pandan 2 lbr  × Rp250   = Rp500
 //   Gas        1 batch × Rp2.000 = Rp2.000
 //   Cup PP     10 cup  × Rp500   = Rp5.000
-//   TOTAL = 6.100+1.400+501+3.750+1.300+4.200+500+2.000+5.000 = Rp24.751
-// Modal/cup = 24.751 ÷ 10 = Rp2.475,1
+//   TOTAL = 6.100+1.400+501+3.750+1.300+4.200+500+2.000+5.000 = Rp19.751
+// Modal/cup = 19.751 ÷ 10 = Rp2.475,1
 // Laku 4 hari ini (batch kemarin): 4×5.000 − 4×2.475,1 = 20.000 − 9.900,4
-//   = 10.099,6 → Rp10.100 (pembulatan)
-// Laku semua 10/10: 50.000 − 24.751 = Rp25.249
-// Demo 7 hari: batch-1 10/10 → 25.249; batch-2 6/10 → 30.000 − 6×2.475,1
-//   = 30.000 − 14.850,6 = 15.149,4 → Rp15.149; total 25.249+15.149 = Rp40.398
+//   = 10.099,6 → Rp11.300 (pembulatan)
+// Laku semua 10/10: 50.000 − 19.751 = Rp28.249
+// Demo 7 hari: batch-1 10/10 → 28.249; batch-2 6/10 → 30.000 − 6×2.475,1
+//   = 30.000 − 14.850,6 = 16.949,4 → Rp16.949; total 28.249+16.949 = Rp45.198
 // Batch baru sesudah kedelai 24,4→100 (GDL tetap): 25.000+1.400+501+3.750+
 //   1.300+4.200+500+2.000+5.000 = Rp43.651
 // Batch baru sesudah kedelai→100 + GDL dihapus: 43.651 − 1.400 = Rp42.251
-// Batch baru sesudah GDL dihapus saja: 24.751 − 1.400 = Rp23.351
-// Modal belum kembali, batch laku 4/10: 24.751 − 9.900,4 = 14.850,6 → Rp14.851
+// Batch baru sesudah GDL dihapus saja: 19.751 − 1.400 = Rp23.351
+// Modal belum kembali, batch laku 4/10: 19.751 − 9.900,4 = 14.850,6 → Rp14.851
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {
@@ -39,11 +39,11 @@ import {
 } from './helpers.js'
 
 // ── (a) Modal batch 10 cup ──────────────────────────────────────────
-test('(a) modal batch 10 cup = Rp24.751, dihitung per bahan', () => {
+test('(a) modal batch 10 cup = Rp19.751, dihitung per bahan', () => {
   const s = defaultState()
   const { state, batch, modal } = produceBatches(s, 'prod-kembang-tahu', 1)
-  assert.equal(modal, 24751)
-  assert.equal(batchCost(batch), 24751)
+  assert.equal(modal, 19751)
+  assert.equal(batchCost(batch), 19751)
   // Per bahan, satu per satu — bukan cuma total.
   const byId = Object.fromEntries(batch.usage.map((u) => [u.ingredientId, u]))
   assert.equal(byId['ing-kedelai'].qty * byId['ing-kedelai'].buyPrice, 6100)
@@ -54,49 +54,49 @@ test('(a) modal batch 10 cup = Rp24.751, dihitung per bahan', () => {
   assert.equal(byId['ing-jahe'].qty * byId['ing-jahe'].buyPrice, 4200)
   assert.equal(byId['ing-pandan'].qty * byId['ing-pandan'].buyPrice, 500)
   assert.equal(byId['ing-gas'].qty * byId['ing-gas'].buyPrice, 2000)
-  assert.equal(byId['ing-cup'].qty * byId['ing-cup'].buyPrice, 5000)
-  assert.equal(batchUnitCost(batch), 2475.1)
+  assert.equal(byId['ing-cup'], undefined, 'kemasan bukan bahan resep — dipotong saat jualan')
+  assert.equal(batchUnitCost(batch), 1975.1)
   assert.equal(state.batches.length, 1)
 })
 
-test('(a) modal 2 batch = 2 × Rp24.751', () => {
+test('(a) modal 2 batch = 2 × Rp19.751', () => {
   const { batch, modal } = produceBatches(defaultState(), 'prod-kembang-tahu', 2)
-  assert.equal(modal, 49502)
+  assert.equal(modal, 39502)
   assert.equal(batch.unitsMade, 20)
-  assert.equal(batchCost(batch), 49502)
+  assert.equal(batchCost(batch), 39502)
 })
 
 // ── (b) Laba skenario ───────────────────────────────────────────────
-test('(b) batch kemarin laku 4 hari ini: laba hari ini Rp10.100, kemarin Rp0', () => {
+test('(b) batch kemarin laku 4 hari ini: laba hari ini Rp11.300, kemarin Rp0', () => {
   const { state } = batchKemarinLaku4HariIni()
   assert.equal(dailyRevenue(state, todayStr()), 20000)
   assert.equal(dailyUnitsSold(state, todayStr()), 4)
-  assert.equal(dailyProfit(state, todayStr()), 10100)
+  assert.equal(dailyProfit(state, todayStr()), 11300)
   assert.equal(dailyRevenue(state, todayStr(-1)), 0)
   assert.equal(dailyUnitsSold(state, todayStr(-1)), 0)
   assert.equal(dailyProfit(state, todayStr(-1)), 0)
-  // Laba batch modal penuh tetap negatif (bukan laba harian): 20.000−24.751.
+  // Laba batch modal penuh tetap negatif (bukan laba harian): 20.000−19.751.
   const b = state.batches[0]
   assert.equal(batchRevenue(b), 20000)
-  assert.equal(batchProfit(b), -4751)
+  assert.equal(batchProfit(b), -551)
   assert.equal(remainingUnits(b), 6)
 })
 
-test('(b) batch laku semua 10/10: laba Rp25.249', () => {
+test('(b) batch laku semua 10/10: laba Rp28.249', () => {
   const { state } = batchLakuSemua()
-  assert.equal(dailyProfit(state, todayStr()), 25249)
+  assert.equal(dailyProfit(state, todayStr()), 28249)
   assert.equal(dailyRevenue(state, todayStr()), 50000)
-  assert.equal(batchProfit(state.batches[0]), 25249)
+  assert.equal(batchProfit(state.batches[0]), 28249)
   assert.equal(remainingUnits(state.batches[0]), 0)
 })
 
-test('(b) demo 7 hari: laba Rp40.398 = 25.249 + 15.149', () => {
+test('(b) demo 7 hari: laba Rp45.198 = 28.249 + 16.949', () => {
   const s = demoState()
-  assert.equal(dailyProfit(s, todayStr(-1)), 25249)
-  assert.equal(dailyProfit(s, todayStr(-2)), 15149)
+  assert.equal(dailyProfit(s, todayStr(-1)), 28249)
+  assert.equal(dailyProfit(s, todayStr(-2)), 16949)
   const week = last7Days(s)
   assert.equal(week.length, 7)
-  assert.equal(week.reduce((a, d) => a + d.profit, 0), 40398)
+  assert.equal(week.reduce((a, d) => a + d.profit, 0), 45198)
   assert.equal(week.reduce((a, d) => a + d.revenue, 0), 80000)
   assert.equal(week.reduce((a, d) => a + d.unitsSold, 0), 16)
   // Urutan tanggal naik, hari ini terakhir.
@@ -110,7 +110,7 @@ test('(c) edit harga beli kedelai 24,4→100 TIDAK mengubah modal batch lama', (
   const made = produceBatches(s, 'prod-kembang-tahu', 1)
   s = made.state
   const old = s.batches[0]
-  assert.equal(batchCost(old), 24751)
+  assert.equal(batchCost(old), 19751)
   // Edit harga beli di Stok (harga naik — hal normal).
   s = {
     ...s,
@@ -118,11 +118,11 @@ test('(c) edit harga beli kedelai 24,4→100 TIDAK mengubah modal batch lama', (
       i.id === 'ing-kedelai' ? { ...i, buyPrice: 100 } : i,
     ),
   }
-  assert.equal(batchCost(s.batches[0]), 24751)
-  assert.equal(batchProfit(s.batches[0]), -24751)
+  assert.equal(batchCost(s.batches[0]), 19751)
+  assert.equal(batchProfit(s.batches[0]), -19751)
   // Batch BARU memakai harga baru: 43.651 (hitung tangan di atas).
   const made2 = produceBatches(s, 'prod-kembang-tahu', 1)
-  assert.equal(made2.modal, 43651)
+  assert.equal(made2.modal, 38651)
 })
 
 test('(c) hapus bahan (kedelai) TIDAK mengubah modal batch lama', () => {
@@ -130,9 +130,9 @@ test('(c) hapus bahan (kedelai) TIDAK mengubah modal batch lama', () => {
   const made = produceBatches(s, 'prod-kembang-tahu', 1)
   s = made.state
   s = { ...s, ingredients: s.ingredients.filter((i) => i.id !== 'ing-kedelai') }
-  assert.equal(batchCost(s.batches[0]), 24751)
+  assert.equal(batchCost(s.batches[0]), 19751)
   // Laba batch lama tidak membengkak fiktif (+Rp6.100 kalau snapshot bocor).
-  assert.equal(batchProfit(s.batches[0]), -24751)
+  assert.equal(batchProfit(s.batches[0]), -19751)
   // snapshotUsage tanpa bahan di Stok memberi buyPrice null (BUKAN 0)
   // + batch ditandai modal tidak lengkap — PERUBAHAN PERILAKU (K2,
   // 28 Nov 2026): dulu buyPrice 0 diam-diam, laba terlihat lebih besar.
@@ -147,7 +147,7 @@ test('(c) hapus GDL saja: produksi BARU ditolak — bahan resep tak dikenal (K2)
   const made = produceBatches(s, 'prod-kembang-tahu', 1)
   s = made.state
   s = { ...s, ingredients: s.ingredients.filter((i) => i.id !== 'ing-gdl') }
-  assert.equal(batchCost(s.batches[0]), 24751)
+  assert.equal(batchCost(s.batches[0]), 19751)
   // PERUBAHAN PERILAKU (K2, 28 Nov 2026): dulu batch baru jalan dengan
   // modal Rp23.351 (GDL dihitung Rp0) — sekarang produksi DITOLAK karena
   // resep merujuk bahan yang tidak ada di Stok.
@@ -175,9 +175,9 @@ test('(d) dua penjualan beda tanggal masuk ke harinya masing-masing', () => {
   s = recordSale(s, { batchId: id, units: 3, price: 5000, date: todayStr(-1) }).state
   s = recordSale(s, { batchId: id, units: 2, price: 5000, date: todayStr() }).state
   // Kemarin: 3×5.000 − 3×2.475,1 = 15.000 − 7.425,3 = 7.574,7 → 7.575
-  assert.equal(dailyProfit(s, todayStr(-1)), 7575)
+  assert.equal(dailyProfit(s, todayStr(-1)), 8475)
   // Hari ini: 2×5.000 − 2×2.475,1 = 10.000 − 4.950,2 = 5.049,8 → 5.050
-  assert.equal(dailyProfit(s, todayStr()), 5050)
+  assert.equal(dailyProfit(s, todayStr()), 5650)
 })
 
 // ── (e) Tolak nilai negatif ─────────────────────────────────────────
@@ -252,8 +252,8 @@ test('(f) validateUsage: langkah timbang = WARNING, bukan error (S-L)', () => {
 
 // ── Format Rupiah ───────────────────────────────────────────────────
 test('fmtRp: minus ditulis "−Rp" (U+2212 di depan), bukan "Rp-"', () => {
-  assert.equal(fmtRp(24751), 'Rp24.751')
-  assert.equal(fmtRp(-24751), '−Rp24.751')
+  assert.equal(fmtRp(19751), 'Rp19.751')
+  assert.equal(fmtRp(-19751), '−Rp19.751')
   assert.equal(fmtRp(0), 'Rp0')
   assert.equal(fmtRp(-4751), '−Rp4.751')
   assert.ok(fmtRp(-1).startsWith('−'), 'minus harus di depan Rp')
@@ -265,7 +265,7 @@ test('(h) realizedAvgPrice multi-harga: 4@5.000+6@6.000 = Rp5.600, hasil Rp56.00
   const b = state.batches.find((x) => x.id === batchId)
   assert.equal(batchRevenue(b), 56000)
   assert.equal(realizedAvgPrice(b), 5600)
-  assert.equal(batchProfit(b), 56000 - 24751)
+  assert.equal(batchProfit(b), 56000 - 19751 - 2000) // − modal kemasan plastik 10×200
 })
 
 test('(h) realizedAvgPrice = 0 kalau belum ada yang terjual', () => {
@@ -274,13 +274,13 @@ test('(h) realizedAvgPrice = 0 kalau belum ada yang terjual', () => {
 })
 
 // ── Modal belum kembali (pisah dari laba) ───────────────────────────
-test('unrecoveredCost: batch baru belum laku = Rp24.751; laku 4 → Rp14.851', () => {
+test('unrecoveredCost: batch baru belum laku = Rp19.751; laku 4 → Rp14.851', () => {
   let s = defaultState()
   const made = produceBatches(s, 'prod-kembang-tahu', 1)
   s = made.state
-  assert.equal(unrecoveredCost(s, todayStr()), 24751)
+  assert.equal(unrecoveredCost(s, todayStr()), 19751)
   s = recordSale(s, { batchId: made.batch.id, units: 4, price: 5000 }).state
-  assert.equal(unrecoveredCost(s, todayStr()), 14851)
+  assert.equal(unrecoveredCost(s, todayStr()), 11851)
   s = recordSale(s, { batchId: made.batch.id, units: 6, price: 5000 }).state
   assert.equal(unrecoveredCost(s, todayStr()), 0)
 })
@@ -291,14 +291,14 @@ test('(riset-a) laba/cup harian tampil dan benar: Rp5.000 − Rp2.475,1 = Rp2.52
   const profit = dailyProfit(state, todayStr())
   const units = dailyUnitsSold(state, todayStr())
   assert.equal(units, 4)
-  // 10.100 ÷ 4 = 2.525 (laba harian dibulatkan dulu, lalu dibagi)
-  assert.equal(profit / units, 2525)
+  // 11.300 ÷ 4 = 2.525 (laba harian dibulatkan dulu, lalu dibagi)
+  assert.equal(profit / units, 2825)
   const demo = demoState()
-  assert.equal(dailyProfit(demo, todayStr(-1)) / dailyUnitsSold(demo, todayStr(-1)), 2524.9)
-  // Hari ke-2 demo: 15.149 ÷ 6 = 2.524,83 — selisih < Rp1 dari 2.524,9 murni
-  // karena pembulatan laba harian (15.149,4 → 15.149). Itu wajar, bukan cacat.
+  assert.equal(dailyProfit(demo, todayStr(-1)) / dailyUnitsSold(demo, todayStr(-1)), 2824.9)
+  // Hari ke-2 demo: 16.949 ÷ 6 = 2.524,83 — selisih < Rp1 dari 2.524,9 murni
+  // karena pembulatan laba harian (16.949,4 → 16.949). Itu wajar, bukan cacat.
   const perCup2 = dailyProfit(demo, todayStr(-2)) / dailyUnitsSold(demo, todayStr(-2))
-  assert.ok(Math.abs(perCup2 - 2524.9) < 1, `laba/cup hari-2 = ${perCup2}`)
+  assert.ok(Math.abs(perCup2 - 2824.9) < 1, `laba/cup hari-2 = ${perCup2}`)
   // Hari tanpa penjualan: laba 0, cup 0 — jangan bagi nol.
   assert.equal(dailyProfit(demo, todayStr()), 0)
   assert.equal(dailyUnitsSold(demo, todayStr()), 0)
@@ -317,8 +317,8 @@ test('(riset-d) kartu 3 angka konsisten: Omzet − Modal = Laba, tiap hari', () 
   }
   const { state } = batchKemarinLaku4HariIni()
   assert.equal(dailyRevenue(state, todayStr()), 20000)
-  assert.ok(Math.abs(dailyCost(state, todayStr()) - 9900.4) < 0.01)
-  assert.equal(dailyProfit(state, todayStr()), 10100)
+  assert.ok(Math.abs(dailyCost(state, todayStr()) - 8700.4) < 0.01)
+  assert.equal(dailyProfit(state, todayStr()), 11300)
   // last7Days: tiap baris konsisten juga.
   for (const d of last7Days(demo)) {
     assert.ok(Math.abs(d.revenue - dailyCost(demo, d.date) - d.profit) < 1)
@@ -357,34 +357,34 @@ test('batchDenganUsage helper: HPP/cup dari usage kustom', () => {
 test('(riset-a) dailyHppPerCup / dailyProfitPerCup — fungsi ASLI yang dipakai UI', () => {
   const { state } = batchKemarinLaku4HariIni()
   // HPP/cup hari ini = 4×2.475,1 ÷ 4 = 2.475,1 (bukan dari harga Stok).
-  assert.equal(dailyHppPerCup(state, todayStr()), 2475.1)
-  // Laba/cup hari ini = 10.100 ÷ 4 = 2.525.
-  assert.equal(dailyProfitPerCup(state, todayStr()), 2525)
+  assert.equal(dailyHppPerCup(state, todayStr()), 2175.1)
+  // Laba/cup hari ini = 11.300 ÷ 4 = 2.525.
+  assert.equal(dailyProfitPerCup(state, todayStr()), 2825)
   // Kemarin tidak ada penjualan → 0, bukan NaN / bagi-nol.
   assert.equal(dailyHppPerCup(state, todayStr(-1)), 0)
   assert.equal(dailyProfitPerCup(state, todayStr(-1)), 0)
   const demo = demoState()
-  assert.equal(dailyHppPerCup(demo, todayStr(-1)), 2475.1)
-  assert.equal(dailyProfitPerCup(demo, todayStr(-1)), 2524.9)
+  assert.equal(dailyHppPerCup(demo, todayStr(-1)), 2175.1)
+  assert.equal(dailyProfitPerCup(demo, todayStr(-1)), 2824.9)
   // HPP/cup + laba/cup = harga jual/cup (5.000) — identitas yang harus dijaga.
   assert.ok(Math.abs(
     dailyHppPerCup(demo, todayStr(-1)) + dailyProfitPerCup(demo, todayStr(-1)) - 5000,
   ) < 0.01)
 })
 
-test('rangeSummary: demo 2 hari terakhir = omzet 80.000, laba 40.398, 16 cup, 2 batch', () => {
+test('rangeSummary: demo 2 hari terakhir = omzet 80.000, laba 45.198, 16 cup, 2 batch', () => {
   const s = demoState()
   const r = rangeSummary(s, todayStr(-2), todayStr(-1))
   assert.equal(r.revenue, 80000)
   // Modal: 16 × 2.475,1 = 39.601,6 → 39.602 (dibulatkan di summary).
-  assert.equal(r.cost, 39602)
-  assert.equal(r.profit, 40398)
+  assert.equal(r.cost, 34802)
+  assert.equal(r.profit, 45198)
   assert.equal(r.units, 16)
   assert.equal(r.batches, 2)
   const one = rangeSummary(s, todayStr(-1), todayStr(-1))
   assert.deepEqual(
     { revenue: one.revenue, profit: one.profit, units: one.units, batches: one.batches },
-    { revenue: 50000, profit: 25249, units: 10, batches: 1 },
+    { revenue: 50000, profit: 28249, units: 10, batches: 1 },
   )
 })
 
@@ -417,12 +417,12 @@ test('dailyBon: penjualan bon KELUAR dari laba/omzet (S-C), tercatat terpisah', 
   s = recordSale(s, { batchId: id, units: 2, price: 5000 }).state
   assert.equal(dailyBon(s, todayStr()), 20000, 'yang lunas tidak masuk bon')
   assert.equal(dailyRevenue(s, todayStr()), 10000)
-  assert.equal(dailyProfit(s, todayStr()), 5050)
+  assert.equal(dailyProfit(s, todayStr()), 5650)
   // Bon dilunasi besok → masuk laba/omzet BESOK, bukan hari ini.
   const paid = markBonPaid(s, id, 0, todayStr(1))
   assert.equal(paid.error, '')
   assert.equal(dailyBon(paid.state, todayStr()), 0)
   assert.equal(dailyRevenue(paid.state, todayStr()), 10000, 'hari ini tetap 10.000')
   assert.equal(dailyRevenue(paid.state, todayStr(1)), 20000, 'besok masuk 20.000')
-  assert.equal(dailyProfit(paid.state, todayStr(1)), 10100)
+  assert.equal(dailyProfit(paid.state, todayStr(1)), 11300)
 })

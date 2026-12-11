@@ -30,7 +30,7 @@
 
 import {
   addDaysStr, batchCost, dailyProfit, dailyRevenue, defaultProduct, ingredientById,
-  isResaleProduct, nonNeg, nonNegInt, productById, remainingUnits,
+  isResaleProduct, nonNeg, nonNegInt, packagingById, productById, productPackagings, remainingUnits,
   scaleRecipe, snapshotUsage, todayStr, uid, usagePerUnit, usageWarnings, validateUsage,
 } from './calc.js'
 
@@ -164,7 +164,7 @@ export function produceBatches(state, productId, batches, usageOverride = null) 
  *  laba/omzet sampai dilunasi; bon mendapat dueDate default 7 hari
  *  setelah tanggal jual. Produk jual-langsung (tanpa resep) dijual dari
  *  stok produknya sendiri (directSales), bukan dari batch. */
-export function recordSale(state, { batchId = null, productId = null, units, price = null, total = null, date = null, bon = false }) {
+export function recordSale(state, { batchId = null, productId = null, units, price = null, total = null, date = null, bon = false, packagingId = null }) {
   const n = nonNegInt(units)
   if (n <= 0) return fail(state, 'Jumlah unit yang terjual harus lebih dari 0.')
   const sellDate = date || todayStr()
@@ -207,8 +207,15 @@ export function recordSale(state, { batchId = null, productId = null, units, pri
       ? `Belum ada ${product.name} siap jual. Catat produksi dulu.`
       : 'Belum ada produk siap jual. Catat produksi dulu.')
   }
+  // Kemasan: dipilih saat pembeli datang; stok + modal kemasan dipotong
+  // per penjualan. Tanpa packagingId → kemasan pertama produk.
+  const packaging = packagingById(product, packagingId)
+  const packagingIng = packaging?.ingredientId ? ingredientById(state, packaging.ingredientId) : null
+  if (packaging && packagingIng && n > Number(packagingIng.stock)) {
+    return fail(state, `Stok kemasan ${packaging.name} cuma ${packagingIng.stock} — kurang ${n - Number(packagingIng.stock)}. Tambah stoknya dulu di Stok.`)
+  }
   const harga = price === null || price === undefined
-    ? target.price
+    ? (packaging ? Number(packaging.price) || target.price : target.price)
     : (totalVal !== null ? Math.round((totalVal / n) * 100) / 100 : nonNeg(price))
   if (harga <= 0) return fail(state, `Harga per ${unitLabel} harus lebih dari 0.`)
   if (n > remainingUnits(target)) {
@@ -219,6 +226,11 @@ export function recordSale(state, { batchId = null, productId = null, units, pri
   const ingError = checkSaleIngredients(state, product, n)
   if (ingError) return fail(state, ingError)
   const saleEntry = { units: n, price: harga, date: sellDate, bon: bon === true, createdAt: Date.now() }
+  if (packaging) {
+    saleEntry.packaging = packaging.id
+    saleEntry.packagingName = packaging.name
+    saleEntry.packagingCost = packagingIng ? Number(packagingIng.buyPrice) || 0 : 0
+  }
   if (totalVal !== null) saleEntry.total = totalVal
   if (bon === true) saleEntry.dueDate = addDaysStr(sellDate, 7)
   const batches = state.batches.map((b) => {
@@ -229,8 +241,13 @@ export function recordSale(state, { batchId = null, productId = null, units, pri
       sales: [...(b.sales || []), saleEntry],
     }
   })
+  let ingredients = deductSaleIngredients(state, product, n)
+  if (packaging && packagingIng) {
+    ingredients = ingredients.map((ing) =>
+      ing.id === packagingIng.id ? { ...ing, stock: Math.max(0, Number(ing.stock) - n) } : ing)
+  }
   return {
-    state: { ...state, batches, ingredients: deductSaleIngredients(state, product, n) },
+    state: { ...state, batches, ingredients },
     error: '', batchId: target.id, total: totalVal !== null ? totalVal : n * harga,
   }
 }
@@ -241,7 +258,7 @@ export function recordSale(state, { batchId = null, productId = null, units, pri
  *  ke tiap potongan secara proporsional; potongan terakhir mendapat
  *  sisa pembulatan supaya jumlah total tercatat = total yang disebut.
  *  Dipakai UI Jualan + Agen. recordSale() sendiri tetap satu batch. */
-export function recordSaleFifo(state, { productId = null, units, price = null, total = null, date = null, bon = false }) {
+export function recordSaleFifo(state, { productId = null, units, price = null, total = null, date = null, bon = false, packagingId = null }) {
   const n = nonNegInt(units)
   if (n <= 0) return fail(state, 'Jumlah unit yang terjual harus lebih dari 0.')
   const product = (productId ? productById(state, productId) : null) || defaultProduct(state)
@@ -261,6 +278,11 @@ export function recordSaleFifo(state, { productId = null, units, price = null, t
   // (recordSale per potongan di bawah pasti lolos ceknya sendiri).
   const ingError = checkSaleIngredients(state, product, n)
   if (ingError) return fail(state, ingError)
+  const packaging = packagingById(product, packagingId)
+  const packagingIng = packaging?.ingredientId ? ingredientById(state, packaging.ingredientId) : null
+  if (packaging && packagingIng && n > Number(packagingIng.stock)) {
+    return fail(state, `Stok kemasan ${packaging.name} cuma ${packagingIng.stock} — kurang ${n - Number(packagingIng.stock)}. Tambah stoknya dulu di Stok.`)
+  }
   if (n > ready) {
     return fail(state, `Sisa ${product.name} cuma ${ready} ${product.unit || 'unit'} — kurang ${n - ready} ${product.unit || 'unit'}.`)
   }
@@ -276,7 +298,7 @@ export function recordSaleFifo(state, { productId = null, units, price = null, t
     if (totalVal !== null) {
       chunkTotal = left - take <= 0 ? totalVal - done : Math.round((totalVal * take) / n)
     }
-    const r = recordSale(next, { batchId: b.id, units: take, price, total: chunkTotal, date, bon })
+    const r = recordSale(next, { batchId: b.id, units: take, price, total: chunkTotal, date, bon, packagingId })
     if (r.error) return { state: next, error: r.error }
     next = r.state
     done += r.total
@@ -311,6 +333,16 @@ export function editSale(state, batchId, saleIndex, { units, price }) {
   // bila cukup; turun = kembalikan). Ditolak bila bahan tidak cukup.
   const product = productById(state, batch.productId)
   let ingredients = state.ingredients
+  const packaging = old.packaging ? packagingById(product, old.packaging) : null
+  if (packaging?.ingredientId) {
+    const delta = newUnits - (Number(old.units) || 0)
+    const ing = ingredientById(state, packaging.ingredientId)
+    if (ing && delta > Number(ing.stock)) {
+      return fail(state, `Stok kemasan ${packaging.name} cuma ${ing.stock} — tidak cukup untuk menambah ${delta}.`)
+    }
+    ingredients = ingredients.map((x) =>
+      x.id === packaging.ingredientId ? { ...x, stock: Number(x.stock) - delta } : x)
+  }
   if (product?.potongStokSaatJualan) {
     const delta = newUnits - (Number(old.units) || 0)
     if (delta > 0) {
@@ -343,6 +375,13 @@ export function deleteSale(state, batchId, saleIndex) {
   )
   const product = productById(state, batch.productId)
   let ingredients = state.ingredients
+  // Stok kemasan penjualan ini dikembalikan.
+  const packaging = old.packaging ? packagingById(product, old.packaging) : null
+  if (packaging?.ingredientId) {
+    ingredients = ingredients.map((ing) =>
+      ing.id === packaging.ingredientId
+        ? { ...ing, stock: Number(ing.stock) + (Number(old.units) || 0) } : ing)
+  }
   if (product?.potongStokSaatJualan) {
     const back = new Map()
     for (const u of usagePerUnit(product)) {
@@ -541,7 +580,8 @@ export function deleteIngredient(state, ingredientId) {
     return fail(state, 'Bahan tidak ditemukan.')
   }
   const usedBy = (state.products || []).filter((p) =>
-    (p.recipe || []).some((r) => r.ingredientId === ingredientId),
+    (p.recipe || []).some((r) => r.ingredientId === ingredientId)
+    || productPackagings(p).some((pk) => pk.ingredientId === ingredientId),
   )
   if (usedBy.length > 0) {
     return fail(
@@ -622,6 +662,10 @@ export function saveProduct(state, p) {
     // B4: ambang margin per produk; null = pakai default global 70%/80%.
     warnHppPct: p.warnHppPct === undefined || p.warnHppPct === null || p.warnHppPct === '' ? null : Number(p.warnHppPct),
     critHppPct: p.critHppPct === undefined || p.critHppPct === null || p.critHppPct === '' ? null : Number(p.critHppPct),
+    packagings: productPackagings(p).map((pk) => ({
+      id: pk.id, name: String(pk.name || pk.id), price: Math.max(1, nonNeg(pk.price) || 1),
+      ingredientId: pk.ingredientId || null,
+    })),
     recipe: (p.recipe || [])
       .filter((r) => r.qty > 0)
       .map((r) => {
@@ -681,6 +725,7 @@ export function saveBusiness(state, profile) {
     // jualan (default true; false hanya bila pengguna mematikannya).
     receiptTemplate: String(profile?.receiptTemplate ?? ''),
     autoWaAfterSale: profile?.autoWaAfterSale === undefined ? true : profile?.autoWaAfterSale === true,
+    danaNumber: String(profile?.danaNumber || '').trim(),
   }
   return { state: { ...state, business: clean }, error: '', business: clean, profile: clean }
 }

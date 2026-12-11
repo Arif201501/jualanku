@@ -179,6 +179,17 @@ export function snapshotUsage(usage, state) {
   })
 }
 
+/** Kemasan produk (mis. Plastik Rp5.000 / Cup Rp7.000 dari batch sama).
+ *  Produk tanpa packagings → [] (perilaku lama, satu harga). */
+export function productPackagings(product) {
+  return Array.isArray(product?.packagings) ? product.packagings.filter((p) => p && p.id) : []
+}
+export function packagingById(product, packagingId) {
+  const list = productPackagings(product)
+  if (!list.length) return null
+  return list.find((p) => p.id === packagingId) || list[0]
+}
+
 /** Produk jual-langsung (resale): produk TANPA resep — punya stok +
  *  buyPrice sendiri, dijual tanpa produksi. Produk ber-resep bukan resale. */
 export function isResaleProduct(product) {
@@ -202,7 +213,9 @@ export function batchRevenue(batch) {
  *  dailyProfit: batch yang belum laku semua tetap "rugi" di sini karena
  *  modal penuh sudah keluar, tapi cup sisanya masih stok yang bisa dijual. */
 export function batchProfit(batch) {
-  return batchRevenue(batch) - batchCost(batch)
+  const packagingCost = (batch.sales || []).reduce(
+    (s, sale) => s + (Number(sale.units) || 0) * (Number(sale.packagingCost) || 0), 0)
+  return batchRevenue(batch) - batchCost(batch) - packagingCost
 }
 
 /** Unit yang masih bisa dijual dari satu batch. */
@@ -246,7 +259,8 @@ export function salesOnDate(state, dateStr, { includeBon = false } = {}) {
         if (effectiveDate(s, b) === dateStr) {
           out.push({
             batch: b, units: Number(s.units) || 0, price: Number(s.price) || 0,
-            costPerUnit: batchUnitCost(b),
+            packaging: s.packaging || null, packagingName: s.packagingName || '',
+            costPerUnit: batchUnitCost(b) + (Number(s.packagingCost) || 0),
             total: s.total != null ? Number(s.total) || 0 : (Number(s.units) || 0) * (Number(s.price) || 0),
           })
         }
@@ -721,4 +735,30 @@ export function usageWarnings(usage, state) {
     }
   }
   return out
+}
+
+/** Ringkasan per kemasan pada rentang tanggal (inklusif): omzet, modal
+ *  (bahan per unit + modal kemasan), laba, unit — per kemasan terjual.
+ *  Penjualan lama tanpa kemasan masuk kelompok 'Tanpa kemasan'. */
+export function summaryByPackaging(state, startDate, endDate) {
+  const map = new Map()
+  const d = new Date(`${startDate}T00:00:00`)
+  const end = new Date(`${endDate}T00:00:00`)
+  while (d <= end) {
+    const iso = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`
+    for (const e of salesOnDate(state, iso)) {
+      const key = e.packaging || 'tanpa-kemasan'
+      if (!map.has(key)) map.set(key, { id: key, name: e.packagingName || 'Tanpa kemasan', revenue: 0, cost: 0, profit: 0, units: 0 })
+      const row = map.get(key)
+      row.revenue += e.total ?? e.units * e.price
+      row.cost += e.units * (e.costPerUnit ?? batchUnitCost(e.batch))
+      row.units += e.units
+    }
+    d.setDate(d.getDate() + 1)
+  }
+  for (const row of map.values()) {
+    row.cost = Math.round(row.cost)
+    row.profit = Math.round(row.revenue - row.cost)
+  }
+  return [...map.values()].sort((a, b) => b.units - a.units)
 }

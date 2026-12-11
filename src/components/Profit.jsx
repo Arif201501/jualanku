@@ -12,7 +12,7 @@ import {
   dailyHppPerUnit, dailyProfit, dailyProfitPerUnit, dailyRevenue, dailyUnitsSold,
   fmtDate, fmtDateShort, fmtRp, hppWarning, isBatchCostIncomplete, last7Days,
   lastNDays, nonNeg, productById, rangeSummary, remainingUnits, salesOnDate,
-  summaryByProduct, todayStr,
+  summaryByPackaging, summaryByProduct, todayStr,
 } from '../lib/calc.js'
 import { waLink } from '../lib/data.js'
 import { deleteBatch, download, exportCsv, getBonList, payBon, payDirectBon, saveDayClose, setBonDueDate, setDirectBonDueDate } from '../lib/store.js'
@@ -116,6 +116,7 @@ export default function Profit({ state, onSave }) {
   const avgPrice = summary.units > 0 ? summary.revenue / summary.units : 0
   const marginNote = hppPerUnit > 0 && avgPrice > 0 ? hppWarning(hppPerUnit, avgPrice) : ''
   const byProduct = summaryByProduct(state, startDate, endDate)
+  const byPackaging = summaryByPackaging(state, startDate, endDate)
   const productRows = Object.values(byProduct).filter((r) => r.units > 0)
 
   // Modal kembali (S-G): HANYA dari unit yang terjual DI DALAM periode
@@ -398,6 +399,26 @@ export default function Profit({ state, onSave }) {
                     {fmtRp(r.profit)}
                   </p>
                 </div>
+              </li>
+            ))}
+          </ul>
+        </Card>
+      )}
+
+      {/* Laba per kemasan (Plastik/Cup). */}
+      {byPackaging.length > 0 && (
+        <Card>
+          <p className="font-bold">Laba per kemasan</p>
+          <ul className="mt-2 divide-y divide-line text-sm">
+            {byPackaging.map((r) => (
+              <li key={r.id} className="flex items-start justify-between gap-2 py-2">
+                <div>
+                  <p className="font-medium">{r.name}</p>
+                  <p className="text-xs text-ink-soft">
+                    {r.units} porsi terjual · omzet {fmtRp(r.revenue)} · modal {fmtRp(r.cost)}
+                  </p>
+                </div>
+                <p className={`money font-bold ${r.profit < 0 ? 'text-danger' : 'text-leaf'}`}>{fmtRp(r.profit)}</p>
               </li>
             ))}
           </ul>

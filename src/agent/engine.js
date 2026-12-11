@@ -332,10 +332,11 @@ export function previewEntry(state, entry) {
         const perUnit = Math.round(entry.money / entry.units)
         return `Catat penjualan: ${entry.units} ${p?.unit || 'item'}${name} — total ${fmtRp(entry.money)} (±${fmtRp(perUnit)}/${p?.unit || 'item'})?`
       }
-      const price = sellPrice(state, entry.productId)
+      const price = entry.packagingPrice || sellPrice(state, entry.productId)
       const total = entry.units * price
       const name = p ? ` ${p.name}` : ''
-      return `Catat penjualan: ${entry.units} ${p?.unit || 'item'}${name} × ${fmtRp(price)} = ${fmtRp(total)}?`
+      const pkg = entry.packagingName ? ` kemasan ${entry.packagingName}` : ''
+      return `Catat penjualan: ${entry.units} ${p?.unit || 'item'}${name}${pkg} × ${fmtRp(price)} = ${fmtRp(total)}?`
     }
     case 'purchase': {
       const ing = ingredientById(state, entry.ingredientId)
@@ -385,12 +386,13 @@ function executeWrite(state, entry) {
       const r = recordSaleFifo(state, {
         productId: p.id, units: entry.units,
         total: entry.money || null,
+        packagingId: entry.packagingId || null,
       })
       if (r.error) return { state, reply: r.error }
       const nextState = r.state
       const total = r.total
       const ready = readyCupsOf(nextState, p.id)
-      let reply = `Sudah dicatat: jual ${entry.units} ${p.unit} = ${fmtRp(total)}. Sisa ${p.name} siap jual ${ready} ${p.unit}.`
+      let reply = `Sudah dicatat: jual ${entry.units} ${entry.packagingName ? entry.packagingName.toLowerCase() + ' ' : ''}${p.unit} = ${fmtRp(total)}. Sisa ${p.name} siap jual ${ready} ${p.unit}.`
       if (ready > 0 && ready <= 10) reply += ' Stok siap jual menipis — produksi lagi yuk?'
       if (ready === 0) reply += ' Siap jual habis — produksi dulu sebelum jualan lagi.'
       return { state: nextState, reply }

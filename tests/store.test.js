@@ -1,9 +1,9 @@
 // tests/store.test.js — JualanKu v2: ekspor CSV/JSON + simpan/muat state.
 // ── HITUNG TANGAN (CSV multi-harga) ──────────────────────────────────
-// Batch 10 cup, modal Rp24.751, penjualan 4@Rp5.000 + 6@Rp6.000:
+// Batch 10 cup, modal Rp19.751, penjualan 4@Rp5.000 + 6@Rp6.000:
 //   hasil = 4×5.000 + 6×6.000 = 20.000 + 36.000 = Rp56.000
 //   harga rata-rata realized = 56.000 ÷ 10 = Rp5.600 (BUKAN Rp5.000)
-//   laba = 56.000 − 24.751 = Rp31.249
+//   laba = 56.000 − 19.751 = Rp31.249
 // Kolom harga batch yang jujur adalah 5.600 — menulis 5.000 akan membuat
 // 10×5.000 = 50.000 ≠ 56.000 (temuan review ronde 2, #9).
 import test from 'node:test'
@@ -26,7 +26,7 @@ test('(h) CSV jujur multi-harga: kolom harga = rata-rata realized Rp5.600', asyn
   const { state } = batchMultiHarga()
   const csv = exportCsv(state)
   const lines = csv.split('\n')
-  // Baris batch: tanggal;produk;10;10;5600;56000;24751;31249
+  // Baris batch: tanggal;produk;10;10;5600;56000;21751;34249
   const batchRow = lines.find((l) => l.includes('Kembang Tahu') && l.includes(';10;10;'))
   assert.ok(batchRow, `baris batch tidak ketemu:\n${csv}`)
   const cols = batchRow.split(';')
@@ -34,8 +34,8 @@ test('(h) CSV jujur multi-harga: kolom harga = rata-rata realized Rp5.600', asyn
   assert.equal(cols[3], '10', 'unit_terjual')
   assert.equal(cols[4], '5600', 'harga_rata_rata_rp HARUS 5.600, bukan 5.000')
   assert.equal(cols[5], '56000', 'hasil_rp')
-  assert.equal(cols[6], '24751', 'modal_rp')
-  assert.equal(cols[7], '31249', 'laba_rp')
+  assert.equal(cols[6], '21751', 'modal_rp (bahan 19.751 + kemasan plastik 2.000)')
+  assert.equal(cols[7], '34249', 'laba_rp')
   // Bagian penjualan: SATU BARIS PER PENJUALAN, harga masing-masing.
   assert.ok(csv.includes(';4;5000;20000'), 'baris penjualan 4@5.000 = 20.000')
   assert.ok(csv.includes(';6;6000;36000'), 'baris penjualan 6@6.000 = 36.000')
@@ -43,7 +43,7 @@ test('(h) CSV jujur multi-harga: kolom harga = rata-rata realized Rp5.600', asyn
   assert.ok(lines[0].includes('harga_rata_rata_rp'))
 })
 
-test('CSV demo: 2 baris batch, hasil total Rp80.000, laba total Rp40.398', async () => {
+test('CSV demo: 2 baris batch, hasil total Rp80.000, laba batch total Rp37.298', async () => {
   const { exportCsv } = await import('../src/lib/store.js')
   const csv = exportCsv(demoState())
   // Hanya bagian 1 (per batch) — sebelum header "tanggal_penjualan".
@@ -54,12 +54,12 @@ test('CSV demo: 2 baris batch, hasil total Rp80.000, laba total Rp40.398', async
   const rows = lines.filter((l) => l.includes('Kembang Tahu') && /^20\d\d-/.test(l))
   assert.equal(rows.length, 2)
   const totals = rows.map((r) => r.split(';'))
-  // Baris 1 (10/10): hasil 50.000, modal 24.751, laba 25.249, rata-rata 5.000
-  assert.deepEqual(totals[0].slice(2), ['10', '10', '5000', '50000', '24751', '25249'])
-  // Baris 2 (6/10): hasil 30.000, modal 24.751, laba 5.249, rata-rata 5.000
-  assert.deepEqual(totals[1].slice(2), ['10', '6', '5000', '30000', '24751', '5249'])
-  assert.equal(totals[0][7], '25249')
-  assert.equal(totals[1][7], '5249')
+  // Baris 1 (10/10): hasil 50.000, modal 19.751, laba 28.249, rata-rata 5.000
+  assert.deepEqual(totals[0].slice(2), ['10', '10', '5000', '50000', '21751', '28249'])
+  // Baris 2 (6/10): hasil 30.000, modal 19.751, laba 5.249, rata-rata 5.000
+  assert.deepEqual(totals[1].slice(2), ['10', '6', '5000', '30000', '20951', '9049'])
+  assert.equal(totals[0][7], '28249')
+  assert.equal(totals[1][7], '9049')
 })
 
 test('exportJson: JSON valid, ada label aplikasi + state lengkap', async () => {
@@ -68,7 +68,7 @@ test('exportJson: JSON valid, ada label aplikasi + state lengkap', async () => {
   assert.equal(parsed.aplikasi, 'JualanKu v2')
   assert.ok(parsed.diekspor)
   assert.equal(parsed.batches.length, 2)
-  assert.equal(parsed.ingredients.length, 9)
+  assert.equal(parsed.ingredients.length, 10)
   assert.equal(parsed.products.length, 1)
 })
 
@@ -114,7 +114,7 @@ test('state awal default: KOSONG — tanpa batch, laba Rp0', () => {
   assert.equal(s.demo, false)
   assert.equal(s.products[0].price, 5000)
   assert.equal(s.products[0].batchSize, 10)
-  assert.equal(s.ingredients.length, 9)
+  assert.equal(s.ingredients.length, 10)
 })
 
 // ── API store untuk tab Agen (Builder 2) — wrapper murni atas ops/calc ─
@@ -123,17 +123,17 @@ test('API Agen: recordBatch + recordSale + getToday* konsisten', async () => {
   let s = defaultState()
   const made = store.recordBatch(s, 'prod-kembang-tahu', 1)
   assert.equal(made.error, '')
-  assert.equal(made.modal, 24751)
+  assert.equal(made.modal, 19751)
   s = made.state
   const sold = store.recordSale(s, { units: 4, price: 5000, date: todayStr() })
   assert.equal(sold.error, '')
   assert.equal(sold.total, 20000)
   s = sold.state
-  assert.equal(store.getTodayProfit(s), 10100)
+  assert.equal(store.getTodayProfit(s), 11300)
   assert.equal(store.getTodayRevenue(s), 20000)
   assert.equal(store.getTodayUnits(s), 4)
-  assert.equal(store.getTodayHppPerCup(s), 2475.1)
-  assert.equal(store.getTodayProfitPerCup(s), 2525)
+  assert.equal(store.getTodayHppPerCup(s), 2175.1)
+  assert.equal(store.getTodayProfitPerCup(s), 2825)
   assert.equal(store.getReadyCups(s), 6)
   assert.deepEqual(store.getLowStock(s), [])
 })

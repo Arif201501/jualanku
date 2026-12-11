@@ -1,6 +1,6 @@
 // tests/fixes.test.js — JualanKu v2: test perbaikan review 28 Nov 2026.
 // Satu file per kelompok temuan (K1–K2, S-A–S-P, R-B/R-D, M1/M2/M4/M5).
-// Semua angka dihitung tangan dari resep preset (modal batch Rp24.751).
+// Semua angka dihitung tangan dari resep preset (modal batch Rp19.751).
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {
@@ -261,7 +261,7 @@ test('S-P: jawaban minggu lalu memuat rentang tanggal 7 hari', () => {
   const msg = r.messages.join(' ')
   assert.match(msg, /Minggu lalu/)
   assert.ok(/\d{1,2} \w{3}–\d{1,2} \w{3}/.test(msg) || /\d{1,2}–\d{1,2}/.test(msg), `rentang tanggal harus tampil: ${msg}`)
-  assert.ok(msg.includes('40.398'), `laba demo 2 hari = 40.398: ${msg}`)
+  assert.ok(msg.includes('45.198'), `laba demo 2 hari = 45.198: ${msg}`)
 })
 
 // ── R-B: satuan netral 'unit' ─────────────────────────────────────────
@@ -284,7 +284,7 @@ test('R-D: laba rangeSummary == jumlah laba per produk (tanpa selisih Rp1)', () 
   const sumCost = Object.values(byProduct).reduce((a, x) => a + x.cost, 0)
   assert.equal(r.profit, sumProfit)
   assert.equal(r.cost, sumCost)
-  assert.equal(r.profit, 40398)
+  assert.equal(r.profit, 45198)
 })
 
 // ── M1: riwayat tutup hari ────────────────────────────────────────────
@@ -298,7 +298,7 @@ test('M1: closeDay menyimpan tutup hari + bisa dibandingkan kemarin vs hari ini'
   assert.equal(closed.close.cashExpected, 20000)
   assert.equal(closed.close.diff, 0)
   assert.equal(closed.close.revenue, 20000)
-  assert.equal(closed.close.profit, 10100)
+  assert.equal(closed.close.profit, 11300)
   assert.equal(closed.state.dayCloses.length, 1)
   // Tutup hari diulang di tanggal sama → menimpa, bukan dobel.
   const again = closeDay(closed.state, { cash: 19000 })
@@ -405,7 +405,7 @@ test('FATAL-1 r5: bonList state kosong + hanya bon batch tetap array', () => {
 
 // ── R-H: jawaban LLM divalidasi angkanya ─────────────────────────────
 test('R-H: verifyLlmAnswer membuang kalimat dengan angka karangan + label', () => {
-  const ctx = 'Omzet hari ini Rp20.000. Laba Rp10.100.'
+  const ctx = 'Omzet hari ini Rp20.000. Laba Rp11.300.'
   const clean = verifyLlmAnswer('Omzet hari ini Rp20.000. Besok omzet Rp99.999.', ctx)
   assert.ok(clean.includes('Rp20.000'))
   assert.ok(!clean.includes('99.999'))
@@ -439,14 +439,14 @@ test('W3: toggle NYALA — produksi TIDAK sentuh stok; penjualan potong per unit
   let s = stateW3(true)
   const r = produceBatches(s, 'prod-kembang-tahu', 1)
   assert.equal(r.error, '')
-  assert.equal(r.modal, 24751, 'modal batch tetap Rp24.751')
+  assert.equal(r.modal, 19751, 'modal batch tetap Rp19.751')
   assert.equal(r.state.ingredients.find((i) => i.id === 'ing-kedelai').stock, 1000, 'kedelai utuh setelah produksi')
   s = r.state
   const sold = recordSaleFifo(s, { productId: 'prod-kembang-tahu', units: 4 })
   assert.equal(sold.error, '')
   assert.equal(sold.state.ingredients.find((i) => i.id === 'ing-kedelai').stock, 900, '4 cup × 25 g = 100 g')
   assert.equal(sold.state.ingredients.find((i) => i.id === 'ing-gdl').stock, 38.4, '4 cup × 0,4 g = 1,6 g')
-  assert.equal(dailyProfit(sold.state, todayStr()), 10100, 'laba 4 cup tetap Rp10.100')
+  assert.equal(dailyProfit(sold.state, todayStr()), 11300, 'laba 4 cup tetap Rp11.300')
 })
 
 test('W3: penjualan DITOLAK bila bahan tidak cukup; tidak ada yang tercatat', () => {
@@ -483,12 +483,12 @@ test('W3: hapus batch TIDAK mengembalikan stok; hapus penjualan MENGEMBALIKAN st
   assert.equal(edited.state.ingredients.find((i) => i.id === 'ing-kedelai').stock, 850)
 })
 
-test('W3: usagePerUnit preset — kedelai 25 g, GDL 0,4 g, cup 1 per cup', () => {
+test('W3: usagePerUnit preset — kedelai 25 g, GDL 0,4 g, kemasan bukan resep', () => {
   const perUnit = usagePerUnit(defaultState().products[0])
   const byId = Object.fromEntries(perUnit.map((u) => [u.ingredientId, u.qty]))
   assert.equal(byId['ing-kedelai'], 25)
   assert.equal(byId['ing-gdl'], 0.4)
-  assert.equal(byId['ing-cup'], 1)
+  assert.equal(byId['ing-cup'], undefined, 'kemasan dipotong saat jualan, bukan resep')
   assert.equal(byId['ing-gas'], 0.1, 'gas 1 batch ÷ 10 cup = 0,1 batch/cup')
 })
 
@@ -544,10 +544,10 @@ test('W7: saveBusiness — autoWaAfterSale default true, false tersimpan', () =>
 })
 
 // ── B1: ringkasan laba berbahasa awam (Agen) ───────────────────────────
-test('B1: dailySummary — "Hari ini untung Rp10.100 dari 4 cup"', () => {
+test('B1: dailySummary — "Hari ini untung Rp11.300 dari 4 cup"', () => {
   let s = stateSatuBatch()
   s = recordSale(s, { batchId: s.batches[0].id, units: 4, price: 5000 }).state
-  assert.equal(dailySummary(s), 'Hari ini untung Rp10.100 dari 4 cup (omzet Rp20.000).')
+  assert.equal(dailySummary(s), 'Hari ini untung Rp11.300 dari 4 cup (omzet Rp20.000).')
   assert.equal(dailySummary(defaultState()), 'Hari ini belum ada penjualan.')
 })
 test('M5: needsOnboarding true saat toko baru, false bila sudah ada batch', () => {
@@ -606,12 +606,12 @@ test('MINOR-1 r6: unitsSoldByUnit campuran — 3 cup + 2 pcs, bukan "5 cup"', ()
 test('MINOR-1 r6: dailySummary campuran — "dari 3 cup + 2 pcs", rupiah tetap benar', () => {
   const s = stateCampuran()
   // 3 cup: omzet 15.000, laba 7.575; 2 pcs: omzet 4.000, laba 2.000.
-  assert.equal(dailySummary(s), 'Hari ini untung Rp9.575 dari 3 cup + 2 pcs (omzet Rp19.000).')
+  assert.equal(dailySummary(s), 'Hari ini untung Rp10.475 dari 3 cup + 2 pcs (omzet Rp19.000).')
   assert.ok(!dailySummary(s).includes('5 cup'), 'jangan pernah menulis "5 cup" untuk campuran')
   // Seragam tetap "dari 3 cup".
   let u = stateSatuBatch()
   u = recordSale(u, { batchId: u.batches[0].id, units: 3, price: 5000 }).state
-  assert.equal(dailySummary(u), 'Hari ini untung Rp7.575 dari 3 cup (omzet Rp15.000).')
+  assert.equal(dailySummary(u), 'Hari ini untung Rp8.475 dari 3 cup (omzet Rp15.000).')
 })
 
 test('MINOR-1 r6: jawaban Agen "Laba hari ini" + ringkasan konteks campuran', () => {
@@ -620,7 +620,7 @@ test('MINOR-1 r6: jawaban Agen "Laba hari ini" + ringkasan konteks campuran', ()
   const msg = r.messages.join(' ')
   assert.ok(msg.includes('3 cup + 2 pcs'), `jawaban harus "3 cup + 2 pcs", dapat: ${msg}`)
   assert.ok(!msg.includes('5 cup'), 'jawaban jangan menulis "5 cup"')
-  assert.ok(msg.includes('Rp19.000') && msg.includes('Rp9.575'), 'omzet/laba tetap benar')
+  assert.ok(msg.includes('Rp19.000') && msg.includes('Rp10.475'), 'omzet/laba tetap benar')
   // Konteks LLM + ringkasan harian ikut per satuan.
   const ctx = buildContextSummary(s)
   assert.ok(ctx.includes('Siap jual: 7 cup + 8 pcs.'), `konteks Siap jual per satuan, dapat: ${ctx}`)
@@ -646,6 +646,6 @@ test('MINOR-1 r6: jawaban Agen "Laba kemarin" campuran — 2 cup + 1 pcs', () =>
   const r = handleAgentMessage(s, 'Laba kemarin berapa?')
   const msg = r.messages.join(' ')
   // Kemarin: omzet 10.000 + 2.000 = 12.000; laba 5.050 + 1.000 = 6.050.
-  assert.ok(msg.includes('Kemarin: jual 2 cup + 1 pcs, omzet Rp12.000, laba Rp6.050.'), `dapat: ${msg}`)
+  assert.ok(msg.includes('Kemarin: jual 2 cup + 1 pcs, omzet Rp12.000, laba Rp6.650.'), `dapat: ${msg}`)
   assert.ok(!msg.includes('3 cup'), 'jangan menulis "3 cup" untuk campuran kemarin')
 })

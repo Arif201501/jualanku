@@ -50,6 +50,14 @@ export const TAGLINE = 'Lembut, Manis, Hangat — Bikin Nagih'
 export const WA_NUMBER_DISPLAY = '0882 0038 8730'
 export const WA_NUMBER_INTL = '6288200388730'
 export const SELL_PRICE = 5000
+export const CUP_PRICE = 7000
+/** Dua kemasan dari batch yang sama (11 Des 2026): kemasan dipilih saat
+ *  pembeli datang; stok + modal kemasan dipotong tiap penjualan.
+ *  Harga kemasan bisa diubah di Pengaturan → Produk. */
+export const PRESET_PACKAGINGS = [
+  { id: 'plastik', name: 'Plastik', price: SELL_PRICE, ingredientId: 'ing-plastik' },
+  { id: 'cup', name: 'Cup', price: CUP_PRICE, ingredientId: 'ing-cup' },
+]
 
 /** Profil usaha preset (dipakai sebagai business default di state). */
 export const PRESET_BUSINESS = {
@@ -59,6 +67,7 @@ export const PRESET_BUSINESS = {
   waIntl: WA_NUMBER_INTL,
   receiptTemplate: '',
   autoWaAfterSale: true,
+  danaNumber: '', // Nomor DANA usaha — diisi bos sendiri di Pengaturan.
 }
 /** Alias lama (kompatibilitas): profil usaha = business. */
 export const PRESET_PROFILE = PRESET_BUSINESS
@@ -100,7 +109,9 @@ export const TEKNIK_KEMBANG_TAHU =
   '5) Tuang larutan GDL ke dasar mangkok besar, lalu tuang susu dari ketinggian 30–40 cm supaya tercampur sendiri. ' +
   '6) JANGAN diaduk dan JANGAN digoyang setelah susu masuk. Diamkan 30 menit sampai mengeras. ' +
   '7) Kuah jahe: rebus gula merah, gula pasir, jahe, pandan + 1.300 ml air sampai mendidih, saring. Sajikan 200 ml tahu + 100 ml kuah per cup 300 ml. ' +
-  'Catatan GDL: standar umum 2,5–3,5 g per liter susu; resep ini pakai 2 g per liter — varian yang lebih lembut untuk kembang tahu.'
+  'Catatan GDL: standar umum 2,5–3,5 g per liter susu; resep ini pakai 2 g per liter — varian yang lebih lembut untuk kembang tahu. ' +
+  'Kemasan: plastik Rp5.000 / cup Rp7.000 — kuah jahe DIPISAH plastik kecil sendiri (jangan dicampur, kembang tahu gampang hancur dan cepat dingin). ' +
+  'Kuah jahe tetap panas ±4 jam: pakai termos vacuum asli khusus kuah jahe, panaskan termos dulu dengan air mendidih 5–10 menit lalu buang, tuang kuah yang masih mendidih sampai penuh, jangan sering dibuka, jaga di atas 60°C.'
 
 // Resep preset: qty perBatch = per 1 batch (10 cup); qty perUnit = per 1 cup.
 // Cup PP: 1 per cup (perUnit) — sama hasilnya dengan 10 per batch.
@@ -113,7 +124,8 @@ export const RECIPE_10_CUP = [
   { ingredientId: 'ing-jahe', qty: 150, mode: 'perBatch' },
   { ingredientId: 'ing-pandan', qty: 2, mode: 'perBatch' },
   { ingredientId: 'ing-gas', qty: 1, mode: 'perBatch' },
-  { ingredientId: 'ing-cup', qty: 1, mode: 'perUnit' },
+  // Kemasan (plastik/cup) BUKAN bahan resep — dipilih saat penjualan,
+  // stok + modalnya dipotong per penjualan (lihat packagings produk).
 ]
 
 export const STARTER_INGREDIENTS = [
@@ -127,6 +139,7 @@ export const STARTER_INGREDIENTS = [
   { id: 'ing-pandan', name: 'Daun pandan', unit: 'lembar', stock: 8, minStock: 2, buyPrice: 250 },
   { id: 'ing-gas', name: 'Gas', unit: 'batch', stock: 8, minStock: 1, buyPrice: 2000 },
   { id: 'ing-cup', name: 'Cup PP 300 ml', unit: 'cup', stock: 40, minStock: 10, buyPrice: 500 },
+  { id: 'ing-plastik', name: 'Plastik kemasan', unit: 'set', stock: 40, minStock: 10, buyPrice: 200 },
 ]
 
 function baseState() {
@@ -143,6 +156,7 @@ function baseState() {
         batchSize: 10,
         technique: TEKNIK_KEMBANG_TAHU,
         recipe: RECIPE_10_CUP.map((r) => ({ ...r })),
+        packagings: PRESET_PACKAGINGS.map((p) => ({ ...p })),
       },
     ],
     ingredients: STARTER_INGREDIENTS.map((i) => ({ ...i })),
@@ -186,7 +200,8 @@ export function demoState() {
     { id: 'ing-jahe', name: 'Jahe', unit: 'gram', stock: 300, minStock: 150, buyPrice: 28 },
     { id: 'ing-pandan', name: 'Daun pandan', unit: 'lembar', stock: 4, minStock: 2, buyPrice: 250 },
     { id: 'ing-gas', name: 'Gas', unit: 'batch', stock: 6, minStock: 1, buyPrice: 2000 },
-    { id: 'ing-cup', name: 'Cup PP 300 ml', unit: 'cup', stock: 20, minStock: 10, buyPrice: 500 },
+    { id: 'ing-cup', name: 'Cup PP 300 ml', unit: 'cup', stock: 40, minStock: 10, buyPrice: 500 },
+    { id: 'ing-plastik', name: 'Plastik kemasan', unit: 'set', stock: 24, minStock: 10, buyPrice: 200 },
   ]
   // Takaran per 1 batch penuh (skala resep: perUnit ikut jumlah unit).
   const snap = scaleRecipe(RECIPE_10_CUP, 10, 10).usage.map((r) => ({
@@ -203,7 +218,7 @@ export function demoState() {
       unitsMade: 10,
       unitsSold: 10,
       price: SELL_PRICE,
-      sales: [{ units: 10, price: SELL_PRICE, date: todayStr(-1) }],
+      sales: [{ units: 10, price: SELL_PRICE, date: todayStr(-1), packaging: 'plastik', packagingName: 'Plastik', packagingCost: 200 }],
     },
     {
       id: 'batch-demo-2',
@@ -213,7 +228,7 @@ export function demoState() {
       unitsMade: 10,
       unitsSold: 6,
       price: SELL_PRICE,
-      sales: [{ units: 6, price: SELL_PRICE, date: todayStr(-2) }],
+      sales: [{ units: 6, price: SELL_PRICE, date: todayStr(-2), packaging: 'plastik', packagingName: 'Plastik', packagingCost: 200 }],
     },
   ]
   return s

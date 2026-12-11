@@ -1,5 +1,5 @@
 // tests/ops.test.js — JualanKu v2: operasi state (produce/sell/edit/delete).
-// Semua ekspektasi dihitung tangan dari resep 10 cup, modal Rp24.751.
+// Semua ekspektasi dihitung tangan dari resep 10 cup, modal Rp19.751.
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {
@@ -14,11 +14,11 @@ function stockOf(s, id) {
   return s.ingredients.find((i) => i.id === id).stock
 }
 
-test('produksi 1 batch: stok berkurang sesuai resep, modal Rp24.751, state lama utuh', () => {
+test('produksi 1 batch: stok berkurang sesuai resep, modal Rp19.751, state lama utuh', () => {
   const before = defaultState()
   const { state, batch, modal, error } = produceBatches(before, 'prod-kembang-tahu', 1)
   assert.equal(error, '')
-  assert.equal(modal, 24751)
+  assert.equal(modal, 19751)
   assert.equal(batch.unitsMade, 10)
   assert.equal(batch.unitsSold, 0)
   assert.deepEqual(batch.sales, [])
@@ -30,7 +30,7 @@ test('produksi 1 batch: stok berkurang sesuai resep, modal Rp24.751, state lama 
   assert.equal(stockOf(state, 'ing-jahe'), 450)
   assert.equal(stockOf(state, 'ing-pandan'), 6) // 8−2
   assert.equal(stockOf(state, 'ing-gas'), 7) // 8−1
-  assert.equal(stockOf(state, 'ing-cup'), 30) // 40−10
+  assert.equal(stockOf(state, 'ing-cup'), 40) // kemasan tidak dipotong saat produksi
   // State lama TIDAK berubah (fungsi murni).
   assert.equal(before.batches.length, 0)
   assert.equal(stockOf(before, 'ing-kedelai'), 1000)
@@ -198,27 +198,27 @@ test('(e) saveProduct MENOLAK harga/batch negatif (dulu di-clamp ke 1)', () => {
 test('(c) deleteIngredient DITOLAK bila bahan masih dipakai resep (K2)', () => {
   let s = produceBatches(defaultState(), 'prod-kembang-tahu', 1).state
   // PERUBAHAN PERILAKU (K2, 28 Nov 2026): hapus kedelai (dipakai resep)
-  // dulu lolos diam-diam — sekarang DITOLAK, batch lama tetap Rp24.751.
+  // dulu lolos diam-diam — sekarang DITOLAK, batch lama tetap Rp19.751.
   const gone = deleteIngredient(s, 'ing-kedelai')
   assert.ok(gone.error.length > 0, 'bahan ber-resep harus ditolak dihapus')
   assert.match(gone.error, /resep/)
-  assert.equal(gone.state.ingredients.length, 9)
-  assert.equal(batchCost(gone.state.batches[0]), 24751)
+  assert.equal(gone.state.ingredients.length, 10)
+  assert.equal(batchCost(gone.state.batches[0]), 19751)
   // Bahan yang TIDAK dipakai resep mana pun tetap bisa dihapus.
   const withExtra = saveIngredient(s, { name: 'Plastik', unit: 'pcs', stock: 5, minStock: 0, buyPrice: 100 })
   assert.equal(withExtra.error, '')
   const extraId = withExtra.ingredient.id
   const gone2 = deleteIngredient(withExtra.state, extraId)
   assert.equal(gone2.error, '')
-  assert.equal(gone2.state.ingredients.length, 9)
-  assert.equal(batchCost(gone2.state.batches[0]), 24751)
+  assert.equal(gone2.state.ingredients.length, 10)
+  assert.equal(batchCost(gone2.state.batches[0]), 19751)
 })
 
-test('demo state: 2 batch, laba 7 hari Rp40.398 (regresi data.js)', () => {
+test('demo state: 2 batch, laba 7 hari Rp45.198 (regresi data.js)', () => {
   const s = demoState()
   assert.equal(s.batches.length, 2)
   assert.equal(s.batches[0].unitsSold, 10)
   assert.equal(s.batches[1].unitsSold, 6)
-  assert.equal(batchCost(s.batches[0]), 24751)
-  assert.equal(batchCost(s.batches[1]), 24751)
+  assert.equal(batchCost(s.batches[0]), 19751)
+  assert.equal(batchCost(s.batches[1]), 19751)
 })

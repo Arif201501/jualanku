@@ -2,7 +2,7 @@
 // Key BARU "jualanku.v2": state v1 TIDAK diwarisi — v2 mulai dari nol.
 // Tidak ada migrasi dari v1 (sengaja): data v1 tetap utuh di key lamanya.
 
-import { defaultState, demoState, formatReceiptText, getBusiness, PRESET_BUSINESS, waLink } from './data.js'
+import { defaultState, demoState, formatReceiptText, getBusiness, PRESET_BUSINESS, PRESET_PACKAGINGS, TEKNIK_KEMBANG_TAHU, waLink } from './data.js'
 import { batchCost, batchRevenue, bonList, fmtDate, fmtRp, isResaleProduct, realizedAvgPrice } from './calc.js'
 import {
   buyIngredient, buyProduct, closeDay, deleteBatch, deleteIngredient, deleteProduct, deleteSale, editSale,
@@ -27,24 +27,46 @@ export function normalizeState(parsed) {
   const business = rawBusiness && typeof rawBusiness.name === 'string' && rawBusiness.name.trim()
     ? { ...PRESET_BUSINESS, ...rawBusiness }
     : { ...PRESET_BUSINESS }
+  // Migrasi kemasan (11 Des 2026): produk preset lama belum punya
+  // packagings → beri Plastik Rp5.000/Cup Rp7.000, keluarkan cup dari
+  // resep (kemasan dipotong saat jualan, batch lama tidak berubah),
+  // tambah bahan plastik kemasan bila belum ada. Data bos tidak diubah
+  // selain kelengkapan ini.
+  let ingredients = (parsed.ingredients || []).map((i) => ({
+    ...i,
+    langkahTimbang: Math.max(1, Number(i.langkahTimbang) || 1),
+  }))
+  const needsPackaging = (parsed.products || []).some(
+    (p) => p.id === 'prod-kembang-tahu' && !Array.isArray(p.packagings))
+  if (needsPackaging && !ingredients.some((i) => i.id === 'ing-plastik')) {
+    ingredients = [...ingredients,
+      { id: 'ing-plastik', name: 'Plastik kemasan', unit: 'set', stock: 40, minStock: 10, buyPrice: 200, langkahTimbang: 1 }]
+  }
   return {
     ...parsed,
     demo: parsed.demo === true,
     chat: Array.isArray(parsed.chat) ? parsed.chat.slice(-100) : [],
     business,
-    products: (parsed.products || []).map((p) => ({
-      ...p,
-      stock: Number(p.stock) || 0,
-      buyPrice: Number(p.buyPrice) || 0,
-      recipe: (p.recipe || []).map((r) => ({
-        ...r,
-        mode: r.mode === 'perUnit' ? 'perUnit' : 'perBatch',
-      })),
-    })),
-    ingredients: (parsed.ingredients || []).map((i) => ({
-      ...i,
-      langkahTimbang: Math.max(1, Number(i.langkahTimbang) || 1),
-    })),
+    products: (parsed.products || []).map((p) => {
+      const migrate = p.id === 'prod-kembang-tahu' && !Array.isArray(p.packagings)
+      return {
+        ...p,
+        stock: Number(p.stock) || 0,
+        buyPrice: Number(p.buyPrice) || 0,
+        ...(migrate ? {
+          packagings: PRESET_PACKAGINGS.map((pk) => ({ ...pk })),
+          technique: String(p.technique || '').includes('termos vacuum')
+            ? p.technique : TEKNIK_KEMBANG_TAHU,
+        } : {}),
+        recipe: (p.recipe || [])
+          .filter((r) => !(migrate && r.ingredientId === 'ing-cup'))
+          .map((r) => ({
+            ...r,
+            mode: r.mode === 'perUnit' ? 'perUnit' : 'perBatch',
+          })),
+      }
+    }),
+    ingredients,
     batches: parsed.batches || [],
     directSales: Array.isArray(parsed.directSales) ? parsed.directSales : [],
     dayCloses: Array.isArray(parsed.dayCloses) ? parsed.dayCloses : [],
@@ -145,9 +167,10 @@ export function exportCsv(state) {
     const p = (state.products || []).find((x) => x.id === b.productId)
     const modal = batchCost(b)
     const hasil = batchRevenue(b)
+    const modalKemasan = (b.sales || []).reduce((s, sale) => s + (Number(sale.units) || 0) * (Number(sale.packagingCost) || 0), 0)
     return [
       b.date, esc(p ? p.name : b.productId), b.unitsMade, b.unitsSold,
-      Math.round(realizedAvgPrice(b)), hasil, modal, hasil - modal,
+      Math.round(realizedAvgPrice(b)), hasil, modal + modalKemasan, hasil - modal - modalKemasan,
     ].join(';')
   })
   const headSales = '\n\ntanggal_penjualan;produk;unit_terjual;harga_per_unit_rp;total_penjualan_rp'

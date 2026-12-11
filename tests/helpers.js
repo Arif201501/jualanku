@@ -7,7 +7,7 @@ import { produceBatches, recordSale } from '../src/lib/ops.js'
 export { defaultState, demoState, todayStr }
 
 /** Batch 10 cup dibuat KEMARIN, terjual 4 cup HARI INI @Rp5.000.
- *  Skenario K2 (review ronde 2): laba hari ini Rp10.100, sisa 6 cup. */
+ *  Skenario K2 (review ronde 2): laba hari ini Rp11.300, sisa 6 cup. */
 export function batchKemarinLaku4HariIni() {
   let s = defaultState()
   const made = produceBatches(s, 'prod-kembang-tahu', 1)
@@ -26,7 +26,7 @@ export function batchKemarinLaku4HariIni() {
 }
 
 /** Batch 10 cup dibuat hari ini, terjual SEMUA 10 cup hari ini @Rp5.000.
- *  Laba batch Rp25.249. */
+ *  Laba batch Rp28.249. */
 export function batchLakuSemua() {
   let s = defaultState()
   const made = produceBatches(s, 'prod-kembang-tahu', 1)

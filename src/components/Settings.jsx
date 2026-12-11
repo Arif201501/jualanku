@@ -25,6 +25,7 @@ function ProductEditor({ product, ingredients, onSave, onCancel }) {
   const [potongStokSaatJualan, setPotongStokSaatJualan] = useState(product?.potongStokSaatJualan === true)
   const [warnHppPct, setWarnHppPct] = useState(product?.warnHppPct ?? '')
   const [critHppPct, setCritHppPct] = useState(product?.critHppPct ?? '')
+  const [packagings, setPackagings] = useState((product?.packagings ?? []).map((p) => ({ ...p })))
   const [recipe, setRecipe] = useState(
     (product?.recipe ?? []).map((r) => ({ ...r, mode: recipeMode(r) })),
   )
@@ -62,6 +63,7 @@ function ProductEditor({ product, ingredients, onSave, onCancel }) {
       batchSize: Math.round(batchSize),
       technique,
       recipe: cleanRecipe,
+      packagings,
       potongStokSaatJualan,
       warnHppPct: warnHppPct === '' ? null : warnHppPct,
       critHppPct: critHppPct === '' ? null : critHppPct,
@@ -86,6 +88,18 @@ function ProductEditor({ product, ingredients, onSave, onCancel }) {
           <Num value={batchSize} onChange={setBatchSize} />
         </Field>
       </div>
+      {packagings.length > 0 && (
+        <div>
+          <p className="text-sm font-bold">Harga kemasan</p>
+          <div className="mt-1 grid grid-cols-2 gap-3">
+            {packagings.map((pk) => (
+              <Field key={pk.id} label={`${pk.name} (Rp)`}>
+                <Num value={pk.price} onChange={(v) => setPackagings(packagings.map((x) => (x.id === pk.id ? { ...x, price: v } : x)))} />
+              </Field>
+            ))}
+          </div>
+        </div>
+      )}
       <Field label="Cara membuat (tampil saat produksi)">
         <textarea className={inputCls} rows={4} value={technique} onChange={(e) => setTechnique(e.target.value)} placeholder="Langkah-langkah membuat produk ini…" />
       </Field>
@@ -238,6 +252,7 @@ function ProfileEditor({ state, onSave }) {
   const [waIntl, setWaIntl] = useState(business.waIntl)
   const [receiptTemplate, setReceiptTemplate] = useState(business.receiptTemplate || '')
   const [autoWaAfterSale, setAutoWaAfterSale] = useState(business.autoWaAfterSale !== false)
+  const [danaNumber, setDanaNumber] = useState(business.danaNumber || '')
   const [msg, setMsg] = useState('')
 
   function save() {
@@ -250,7 +265,7 @@ function ProfileEditor({ state, onSave }) {
     const res = saveBusiness(state, {
       ...business,
       name: name.trim(), tagline: tagline.trim(), waDisplay: waDisplay.trim(), waIntl: waIntl.trim(),
-      receiptTemplate, autoWaAfterSale,
+      receiptTemplate, autoWaAfterSale, danaNumber: danaNumber.trim(),
     })
     if (res.error) {
       setMsg(res.error)
@@ -278,6 +293,9 @@ function ProfileEditor({ state, onSave }) {
         </Field>
         <Field label="Nomor WhatsApp internasional (untuk tautan wa.me, cth: 6288200388730)" hint="Awalan 0 otomatis diubah jadi 62 saat disimpan.">
           <input className={inputCls} value={waIntl} onChange={(e) => setWaIntl(e.target.value)} placeholder="cth: 6281234567890" />
+        </Field>
+        <Field label="Nomor DANA (untuk pembayaran DANA)" hint="Isi nomor DANA sendiri — tampil di tab Jualan saat metode DANA dipilih.">
+          <input className={inputCls} value={danaNumber} onChange={(e) => setDanaNumber(e.target.value)} placeholder="cth: 0812 3456 7890" inputMode="tel" />
         </Field>
         <label className="flex min-h-12 cursor-pointer items-center gap-2 text-sm font-bold">
           <input

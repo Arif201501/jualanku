@@ -40,7 +40,7 @@ test('alur konfirmasi: "Jual 4 cup" → pratinjau dulu, BELUM tercatat', () => {
   assert.equal(r.pending[0].kind, 'sale')
   assert.equal(r.pending[0].units, 4)
   assert.ok(r.messages.join(' ').includes('4 cup'), 'pratinjau menyebut 4 cup')
-  assert.ok(r.messages.join(' ').includes('Rp20.000'), 'pratinjau menyebut total Rp20.000')
+  assert.ok(r.messages.join(' ').includes('Rp28.000'), 'pratinjau menyebut total Rp28.000 (4 cup x Rp7.000)')
   // State BELUM berubah sebelum konfirmasi.
   assert.equal(r.state.batches[0].unitsSold, 0)
   assert.equal(r.state.batches[1].unitsSold, 0)
@@ -56,7 +56,7 @@ test('alur konfirmasi: "Ya, simpan" (confirmPending) → tercatat 4 cup', () => 
     done.state.batches.map((b) => b.unitsSold || 0).sort((a, b) => a - b),
     [0, 4],
   )
-  assert.ok(done.messages.join(' ').includes('Rp20.000'))
+  assert.ok(done.messages.join(' ').includes('Rp28.000'))
   assert.ok(done.messages.join(' ').includes('Sudah dicatat'))
 })
 
@@ -89,7 +89,7 @@ test('alur konfirmasi: beli + produksi juga lewat pratinjau → konfirmasi', () 
   const doneProd = confirmPending(prod.state, prod.pending)
   assert.equal(doneProd.state.batches.length, 1)
   assert.equal(doneProd.state.batches[0].unitsMade, 10)
-  assert.ok(doneProd.messages.join(' ').includes('Rp24.751'), 'pratinjau/balasan menyebut modal')
+  assert.ok(doneProd.messages.join(' ').includes('Rp19.751'), 'pratinjau/balasan menyebut modal')
 })
 
 // ── Penjualan besar dipecah engine ke beberapa batch (FIFO) ───────────
@@ -105,7 +105,7 @@ test('jual 12 cup (2 batch 10+10) via Agen: lolos via pemecahan 10+2', () => {
   assert.deepEqual(sold, [2, 10])
   assert.equal(sold.reduce((a, b) => a + b, 0), 12)
   assert.ok(done.messages.join(' ').includes('12 cup'))
-  assert.ok(done.messages.join(' ').includes('Rp60.000'))
+  assert.ok(done.messages.join(' ').includes('Rp84.000'))
   // Sisa siap jual tinggal 8 cup.
   assert.ok(done.messages.join(' ').includes('8 cup'))
 })
@@ -164,9 +164,9 @@ test('tanya jawab: laba hari ini + laba minggu ini dari data nyata (K2)', () => 
   s = { ...s, batches: s.batches.map((b) => ({ ...b, date: todayStr(-1) })) }
   s = recordSale(s, { batchId: id, units: 4, price: 5000, date: todayStr() }).state
   const hariIni = handleAgentMessage(s, 'Laba hari ini berapa?')
-  assert.ok(hariIni.messages.join(' ').includes('10.100'), 'laba hari ini Rp10.100')
+  assert.ok(hariIni.messages.join(' ').includes('11.300'), 'laba hari ini Rp11.300')
   const minggu = handleAgentMessage(s, 'Laba minggu ini berapa?')
-  assert.ok(minggu.messages.join(' ').includes('10.100'), 'laba minggu ini Rp10.100')
+  assert.ok(minggu.messages.join(' ').includes('11.300'), 'laba minggu ini Rp11.300')
   const stok = handleAgentMessage(s, 'Kedelai sisa berapa?')
   assert.ok(stok.messages.join(' ').includes('750'), 'kedelai sisa 750 gram')
 })
@@ -185,13 +185,13 @@ test('multi-klausa: "Jual 4 cup, beli kedelai 1 kg 25 ribu" → 2 pending', () =
 })
 
 // ── CELAH (temuan untuk Builder 2 — tes ini SENGAJA gagal sekarang) ───
-test('CELAH-1: "Laba kemarin berapa?" harus jawab laba KEMARIN (Rp25.249), bukan hari ini (Rp0)', () => {
-  const s = demoState() // kemarin laba 25.249, hari ini 0
+test('CELAH-1: "Laba kemarin berapa?" harus jawab laba KEMARIN (Rp28.249), bukan hari ini (Rp0)', () => {
+  const s = demoState() // kemarin laba 28.249, hari ini 0
   const r = handleAgentMessage(s, 'Laba kemarin berapa?')
   const msg = r.messages.join(' ')
   assert.ok(
-    msg.includes('25.249'),
-    `jawaban harus memuat laba kemarin Rp25.249, bukan laba hari ini. Pesan: ${msg}`,
+    msg.includes('28.249'),
+    `jawaban harus memuat laba kemarin Rp28.249, bukan laba hari ini. Pesan: ${msg}`,
   )
 })
 
