@@ -15,8 +15,30 @@
       content="JualanKu — catat produksi, jualan, stok bahan, dan laba harian untuk usaha apa saja. Offline, data tersimpan lokal di HP."
     />
     <title>JualanKu — Aplikasi Jualan UMKM</title>
-    <script type="module" crossorigin src="./assets/index-Bcwo6OtI.js"></script>
-    <link rel="stylesheet" crossorigin href="./assets/index-jp9Bj9f-.css">
+    <script>
+      // Pendaftaran SW + tangkap prompt install SEDINI mungkin, lepas dari
+      // init aplikasi (pelajaran Keuangan Keluarga): kalau bundle aplikasi
+      // lambat/gagal dimuat, SW tetap terpasang dan Chrome tetap bisa
+      // menawarkan install. Prompt disimpan untuk tombol
+      // "Pasang di Layar Utama" di dalam aplikasi.
+      window.__jualankuInstallPrompt = null
+      window.addEventListener('beforeinstallprompt', function (e) {
+        e.preventDefault()
+        window.__jualankuInstallPrompt = e
+        window.dispatchEvent(new Event('jualanku-install-ready'))
+      })
+      if (
+        'serviceWorker' in navigator &&
+        location.hostname !== 'localhost' &&
+        location.hostname !== '127.0.0.1'
+      ) {
+        navigator.serviceWorker.register('./sw.js').catch(function (err) {
+          console.warn('[JualanKu] SW gagal didaftarkan:', err)
+        })
+      }
+    </script>
+    <script type="module" crossorigin src="./assets/index-BxfAIAq5.js"></script>
+    <link rel="stylesheet" crossorigin href="./assets/index-uOUnwBAU.css">
   </head>
   <body>
     <div id="root"></div>

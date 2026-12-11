@@ -3,7 +3,7 @@
 //   v1: install ATOMIK cache.addAll() — satu aset gagal → SW tidak terpasang
 //       → offline mati. CACHE_VERSION statis "jualanku-v1".
 //   v2: install NON-atomik (Promise.allSettled per aset), CACHE_VERSION
-//       naik OTOMATIS tiap build (placeholder v2.0.0-20261211-223143-836ec21c diganti
+//       naik OTOMATIS tiap build (placeholder v2.0.0-20261211-223717-836ec21c diganti
 //       scripts/inject-sw.mjs saat postbuild — JANGAN hardcode di sini).
 //
 // Strategi:
@@ -24,7 +24,7 @@
 //     'online' di klien memicu 'retry-failed-assets', plus retry
 //     oportunistik saat fetch gagal) — jangan kembali ke install atomik.
 
-const CACHE_VERSION = 'v2.0.0-20261211-223143-836ec21c'
+const CACHE_VERSION = 'v2.0.0-20261211-223717-836ec21c'
 const CACHE_NAME = `jualanku-${CACHE_VERSION}`
 const FAILED_DB = 'jualanku-sw-failed'
 const FAILED_STORE = 'assets'
@@ -114,8 +114,8 @@ self.addEventListener('sync', (event) => {
 // Bila placeholder belum diganti (mode dev tanpa build), pakai daftar
 // minimal supaya SW tetap bisa dipasang.
 const PRECACHE_URLS =
-  typeof ["./index.html","./manifest.webmanifest","./assets/index-Bcwo6OtI.js","./assets/index-jp9Bj9f-.css","./icons/icon-192.png","./icons/icon-512-maskable.png","./icons/icon-512.png","./screenshots/beranda-1280x720.png","./screenshots/beranda-390x844.png","./screenshots/jualan-390x844.png","./favicon.svg"] !== 'undefined'
-    ? ["./index.html","./manifest.webmanifest","./assets/index-Bcwo6OtI.js","./assets/index-jp9Bj9f-.css","./icons/icon-192.png","./icons/icon-512-maskable.png","./icons/icon-512.png","./screenshots/beranda-1280x720.png","./screenshots/beranda-390x844.png","./screenshots/jualan-390x844.png","./favicon.svg"]
+  typeof ["./index.html","./manifest.webmanifest","./assets/index-BxfAIAq5.js","./assets/index-uOUnwBAU.css","./icons/icon-192.png","./icons/icon-512-maskable.png","./icons/icon-512.png","./screenshots/beranda-1280x720.png","./screenshots/beranda-390x844.png","./screenshots/jualan-390x844.png","./favicon.svg"] !== 'undefined'
+    ? ["./index.html","./manifest.webmanifest","./assets/index-BxfAIAq5.js","./assets/index-uOUnwBAU.css","./icons/icon-192.png","./icons/icon-512-maskable.png","./icons/icon-512.png","./screenshots/beranda-1280x720.png","./screenshots/beranda-390x844.png","./screenshots/jualan-390x844.png","./favicon.svg"]
     : ['./', './index.html', './manifest.webmanifest']
 
 self.addEventListener('install', (event) => {
