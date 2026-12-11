@@ -17,6 +17,7 @@ import Sell from './components/Sell.jsx'
 import Stock from './components/Stock.jsx'
 import Profit from './components/Profit.jsx'
 import Settings from './components/Settings.jsx'
+import InstallButton from './components/InstallButton.jsx'
 import { Card } from './components/ui.jsx'
 
 // Slot Agen (milik Builder 2). Glob yang tidak cocok apa pun = {} —
@@ -104,6 +105,8 @@ export default function App() {
           </span>
         </div>
       </header>
+
+      <InstallButton />
 
       <main className="min-h-0 flex-1 overflow-y-auto px-4 py-4">
         {showOnboarding ? (

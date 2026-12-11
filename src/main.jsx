@@ -3,17 +3,12 @@ import { createRoot } from 'react-dom/client'
 import './index.css'
 import App from './App.jsx'
 
-// Pendaftaran service worker (Programer 2 — diizinkan koordinator
-// 28 Nov 22:01 WIB). Hanya di build produksi: di mode dev SW tidak
-// didaftarkan supaya tidak meng-cache aset dev. SW-nya sendiri di
-// public/sw.js (install non-atomik, cache-first aset, network-first
-// navigasi). Tanpa baris ini offline tidak aktif walau sw.js sempurna.
+// Pendaftaran service worker kini lewat script inline di index.html
+// (sedini mungkin, lepas dari init aplikasi — pelajaran Keuangan
+// Keluarga: SW tetap terpasang walau bundle lambat/gagal, dan prompt
+// install Chrome tertangkap sebelum React jalan). Di sini tinggal
+// pemicu retry aset gagal saat online kembali.
 if (import.meta.env.PROD && 'serviceWorker' in navigator) {
-  window.addEventListener('load', () => {
-    navigator.serviceWorker
-      .register('./sw.js')
-      .catch((err) => console.warn('[JualanKu] SW gagal didaftarkan:', err))
-  })
   // R-K: saat online kembali, minta SW mencoba ulang aset yang gagal
   // di-cache saat install/fetch (daftarnya disimpan SW di IndexedDB).
   window.addEventListener('online', () => {
